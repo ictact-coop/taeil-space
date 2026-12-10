@@ -18,6 +18,7 @@ export const settingGroups = {
   notification: { label: "알림", description: "사건별 발송 채널과 시점" },
   privacy: { label: "개인정보", description: "자료 보존기간" },
   content: { label: "안내·규정 문구", description: "대관 안내와 신청 시 동의받는 규정 전문" },
+  business: { label: "사업자 정보·약관", description: "사이트 아래쪽에 표시하는 사업자 정보와 이용약관·개인정보처리방침(결제대행사 심사 요건)" },
 } as const;
 
 export type SettingGroup = keyof typeof settingGroups;
