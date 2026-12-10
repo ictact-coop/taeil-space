@@ -1,6 +1,6 @@
 /**
- * 결제 게이트웨이 어댑터 (계획서 2.1: PortOne V2).
- * - PortOne: PORTONE_API_SECRET이 있으면 실제 PortOne API를 쓴다(테스트/라이브는 PortOne 채널 설정에 따름).
+ * 결제 게이트웨이 어댑터 (토스페이먼츠 직접 연동).
+ * - Toss: TOSS_SECRET_KEY가 있으면 토스페이먼츠 API를 쓴다(test_ 키는 테스트 결제, live_ 키는 실제 결제).
  * - Fake: 키가 없는 개발·테스트 환경용. 운영(NODE_ENV=production)에서는 PAYMENT_FAKE=1일 때만 켜진다.
  * 결제완료 판정은 항상 서버가 게이트웨이에 조회해서 한다([요구] 17장: 브라우저 결과만으로 완료 처리하지 않음).
  */
@@ -29,9 +29,9 @@ export interface WebhookEvent {
 }
 
 export interface PaymentGateway {
-  mode: "portone" | "fake";
+  mode: "toss" | "fake";
   getPayment(paymentId: string): Promise<GatewayPayment | null>;
-  cancel(paymentId: string, amount: number, reason: string): Promise<GatewayCancelResult>;
+  cancel(paymentId: string, amount: number, reason: string, idempotencyKey?: string): Promise<GatewayCancelResult>;
   verifyWebhook(body: string, headers: Record<string, string>): Promise<WebhookEvent>;
 }
 
@@ -96,65 +96,128 @@ export class FakeGateway implements PaymentGateway {
   }
 }
 
-// ─── PortOne ────────────────────────────────────────────────────
+// ─── 토스페이먼츠 ────────────────────────────────────────────────
 
-export class PortOneGateway implements PaymentGateway {
-  mode = "portone" as const;
+/** 토스페이먼츠 결제 상태 → 공통 상태 */
+export function mapTossStatus(status: string): GatewayPaymentStatus {
+  switch (status) {
+    case "DONE":
+      return "PAID";
+    case "CANCELED":
+      return "CANCELLED";
+    case "PARTIAL_CANCELED":
+      return "PARTIAL_CANCELLED";
+    case "ABORTED":
+    case "EXPIRED":
+      return "FAILED";
+    case "READY":
+      return "READY";
+    case "IN_PROGRESS":
+    case "WAITING_FOR_DEPOSIT":
+      return "PENDING";
+    default:
+      return "OTHER";
+  }
+}
+
+interface TossPayment {
+  paymentKey: string;
+  orderId: string;
+  status: string;
+  totalAmount: number;
+  method?: string | null;
+  approvedAt?: string | null;
+  receipt?: { url?: string } | null;
+  failure?: { code?: string; message?: string } | null;
+}
+
+export function tossToGatewayPayment(p: TossPayment): GatewayPayment {
+  return {
+    status: mapTossStatus(p.status),
+    amountTotal: p.totalAmount ?? 0,
+    transactionId: p.paymentKey ?? null,
+    paidAt: p.approvedAt ? new Date(p.approvedAt) : null,
+    method: p.method ?? null,
+    receiptUrl: p.receipt?.url ?? null,
+    failureReason: p.failure?.message ?? null,
+    raw: p,
+  };
+}
+
+export class TossApiError extends Error {
   constructor(
-    private readonly secret: string,
-    private readonly webhookSecret: string | undefined,
+    readonly httpStatus: number,
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+/**
+ * 토스페이먼츠 API 개별 연동(결제창). 결제창에서 인증이 끝나면 successUrl로 돌아오고,
+ * 서버가 금액을 확인한 뒤 결제 승인 API를 불러야 결제가 완료된다(승인하지 않으면 청구되지 않음).
+ */
+export class TossGateway implements PaymentGateway {
+  mode = "toss" as const;
+  constructor(
+    private readonly secretKey: string,
+    private readonly baseUrl = "https://api.tosspayments.com",
   ) {}
 
-  private async client() {
-    const { PortOneClient } = await import("@portone/server-sdk");
-    return PortOneClient({ secret: this.secret });
+  private async call<T>(method: "GET" | "POST", path: string, body?: unknown, idempotencyKey?: string): Promise<T> {
+    const headers: Record<string, string> = { Authorization: `Basic ${Buffer.from(`${this.secretKey}:`).toString("base64")}` };
+    if (body !== undefined) headers["Content-Type"] = "application/json";
+    if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
+    const res = await fetch(`${this.baseUrl}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(30_000) });
+    const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+    if (!res.ok) throw new TossApiError(res.status, String(data.code ?? "UNKNOWN"), String(data.message ?? `토스페이먼츠 API 오류(${res.status})`));
+    return data as T;
   }
 
-  async getPayment(paymentId: string): Promise<GatewayPayment | null> {
+  async getPayment(orderId: string): Promise<GatewayPayment | null> {
     try {
-      const p = await (await this.client()).payment.getPayment({ paymentId });
-      const status = (["PAID", "READY", "FAILED", "CANCELLED", "PARTIAL_CANCELLED"] as const).find((s) => s === p.status) ?? (p.status === "PAY_PENDING" ? "PENDING" : "OTHER");
-      const any = p as Record<string, unknown>;
-      const amount = any.amount as { total?: number } | undefined;
-      const method = any.method as { type?: string } | undefined;
-      return {
-        status,
-        amountTotal: amount?.total ?? 0,
-        transactionId: typeof any.transactionId === "string" ? any.transactionId : null,
-        paidAt: typeof any.paidAt === "string" ? new Date(any.paidAt) : null,
-        method: method?.type ?? null,
-        receiptUrl: typeof any.receiptUrl === "string" ? any.receiptUrl : null,
-        failureReason: (any.failure as { reason?: string } | undefined)?.reason ?? null,
-        raw: p,
-      };
+      return tossToGatewayPayment(await this.call<TossPayment>("GET", `/v1/payments/orders/${encodeURIComponent(orderId)}`));
     } catch (e) {
-      // SDK 오류는 data.type으로 종류를 알려 준다
-      if ((e as { data?: { type?: string } }).data?.type === "PAYMENT_NOT_FOUND") return null;
+      if (e instanceof TossApiError && (e.httpStatus === 404 || e.code === "NOT_FOUND_PAYMENT")) return null;
       throw e;
     }
   }
 
-  async cancel(paymentId: string, amount: number, reason: string): Promise<GatewayCancelResult> {
+  async approve(paymentKey: string, orderId: string, amount: number): Promise<{ ok: true; payment: GatewayPayment } | { ok: false; code: string; message: string }> {
     try {
-      const r = await (await this.client()).payment.cancelPayment({ paymentId, amount, reason });
-      const c = r.cancellation as { status: string; reason?: string };
-      if (c.status === "SUCCEEDED") return { status: "SUCCEEDED", failureReason: null, raw: r };
-      if (c.status === "REQUESTED") return { status: "REQUESTED", failureReason: null, raw: r };
-      return { status: "FAILED", failureReason: `PG 취소 실패(${c.status})`, raw: r };
+      const p = await this.call<TossPayment>("POST", "/v1/payments/confirm", { paymentKey, orderId, amount }, `confirm-${orderId}`);
+      return { ok: true, payment: tossToGatewayPayment(p) };
     } catch (e) {
-      return { status: "FAILED", failureReason: e instanceof Error ? e.message : String(e), raw: null };
+      if (e instanceof TossApiError) return { ok: false, code: e.code, message: e.message };
+      return { ok: false, code: "NETWORK", message: e instanceof Error ? e.message : String(e) };
     }
   }
 
-  async verifyWebhook(body: string, headers: Record<string, string>): Promise<WebhookEvent> {
-    if (!this.webhookSecret) throw new WebhookSignatureError("PORTONE_WEBHOOK_SECRET이 설정되지 않았습니다.");
-    const { Webhook } = await import("@portone/server-sdk");
+  async cancel(orderId: string, amount: number, reason: string, idempotencyKey?: string): Promise<GatewayCancelResult> {
     try {
-      const event = (await Webhook.verify(this.webhookSecret, body, headers)) as { type: string; data?: { paymentId?: string } };
-      return { type: event.type, paymentId: event.data?.paymentId ?? null };
+      const p = await this.getPayment(orderId);
+      const paymentKey = (p?.raw as TossPayment | undefined)?.paymentKey;
+      if (!p || !paymentKey) return { status: "FAILED", failureReason: "토스페이먼츠에서 결제를 찾을 수 없습니다.", raw: null };
+      const r = await this.call<TossPayment>("POST", `/v1/payments/${encodeURIComponent(paymentKey)}/cancel`, { cancelReason: reason.slice(0, 200), cancelAmount: amount }, idempotencyKey);
+      return { status: "SUCCEEDED", failureReason: null, raw: r };
     } catch (e) {
-      throw new WebhookSignatureError(e instanceof Error ? e.message : "웹훅 서명 검증 실패");
+      return { status: "FAILED", failureReason: e instanceof TossApiError ? `${e.message}(${e.code})` : e instanceof Error ? e.message : String(e), raw: null };
     }
+  }
+
+  /**
+   * 토스페이먼츠 결제 상태 변경 웹훅(PAYMENT_STATUS_CHANGED)에는 서명이 없다.
+   * 그래서 본문은 "이 주문을 다시 조회하라"는 신호로만 쓰고, 결제 완료 판단은 항상 API 조회 결과로 한다.
+   */
+  async verifyWebhook(body: string): Promise<WebhookEvent> {
+    let parsed: { eventType?: string; data?: { orderId?: string } };
+    try {
+      parsed = JSON.parse(body);
+    } catch {
+      throw new WebhookSignatureError("웹훅 본문이 JSON이 아닙니다.");
+    }
+    return { type: parsed.eventType ?? "", paymentId: typeof parsed.data?.orderId === "string" ? parsed.data.orderId : null };
   }
 }
 
@@ -164,8 +227,8 @@ const g = globalThis as unknown as { taeilGateway?: PaymentGateway | null };
 
 export function getGateway(): PaymentGateway | null {
   if (g.taeilGateway !== undefined) return g.taeilGateway;
-  const secret = process.env.PORTONE_API_SECRET;
-  if (secret) g.taeilGateway = new PortOneGateway(secret, process.env.PORTONE_WEBHOOK_SECRET);
+  const secret = process.env.TOSS_SECRET_KEY;
+  if (secret && process.env.TOSS_CLIENT_KEY) g.taeilGateway = new TossGateway(secret);
   else if (process.env.NODE_ENV !== "production" || process.env.PAYMENT_FAKE === "1") g.taeilGateway = new FakeGateway();
   else g.taeilGateway = null;
   return g.taeilGateway;
@@ -176,13 +239,17 @@ export function setGatewayForTest(gateway: PaymentGateway | null | undefined): v
 }
 
 /** 브라우저 결제창에 넘기는 공개 설정 (비밀값 아님) */
-export function publicPaymentConfig(): { mode: "portone" | "fake" | "none"; storeId: string | null; channelKey: string | null } {
+export function publicPaymentConfig(): { mode: "toss" | "fake" | "none"; clientKey: string | null } {
   const gateway = getGateway();
-  return {
-    mode: gateway?.mode ?? "none",
-    storeId: process.env.PORTONE_STORE_ID ?? null,
-    channelKey: process.env.PORTONE_CHANNEL_KEY ?? null,
-  };
+  return { mode: gateway?.mode ?? "none", clientKey: process.env.TOSS_CLIENT_KEY ?? null };
+}
+
+/** 키 접두어로 본 토스페이먼츠 모드 */
+export function tossKeyMode(key: string | undefined): "test" | "live" | null {
+  if (!key) return null;
+  if (key.startsWith("live_")) return "live";
+  if (key.startsWith("test_")) return "test";
+  return null;
 }
 
 /**

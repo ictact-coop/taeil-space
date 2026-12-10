@@ -1,3 +1,4 @@
+import { tossKeyMode } from "@/server/payments/gateway";
 /**
  * 외부 연동 상태 (계획서 4장 I 그룹). 키 자체는 서버 환경변수·비밀 저장소에만 두고 화면에는 설정 여부만 보인다.
  * 실제 연결 확인은 각 연동을 구현하는 단계(PG: 단계 3, 이메일: 단계 3, LMS: 단계 5)에서 추가한다.
@@ -14,14 +15,14 @@ export interface IntegrationStatus {
 const has = (...names: string[]) => names.every((n) => Boolean(process.env[n]));
 
 export function getIntegrationStatuses(): IntegrationStatus[] {
-  const pgLive = process.env.PORTONE_MODE === "live";
+  const pgMode = tossKeyMode(process.env.TOSS_SECRET_KEY);
   return [
     {
       id: "pg",
-      label: "온라인 결제(PortOne)",
-      configured: has("PORTONE_STORE_ID", "PORTONE_CHANNEL_KEY", "PORTONE_API_SECRET", "PORTONE_WEBHOOK_SECRET"),
-      mode: pgLive ? "라이브" : "테스트",
-      detail: "PortOne 가입 후 상점 ID·채널 키·API 시크릿·웹훅 시크릿을 서버 환경변수로 설정합니다.",
+      label: "온라인 결제(토스페이먼츠)",
+      configured: has("TOSS_CLIENT_KEY", "TOSS_SECRET_KEY"),
+      mode: pgMode === "live" ? "라이브" : pgMode === "test" ? "테스트" : "-",
+      detail: "토스페이먼츠 상점관리자의 API 키 메뉴에서 'API 개별 연동 키'(클라이언트 키·시크릿 키)를 서버 환경변수로 설정합니다.",
       stage: "단계 3",
     },
     {

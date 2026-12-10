@@ -110,7 +110,7 @@ describe.skipIf(!hasTestDb)("설정 서비스", () => {
     try {
       const r = await saveSettingChanges(db, { actor: system, rawValues: { "payment.method": "pg" }, effectiveFrom: now, reason: "PG 전환", now });
       expect(r.ok).toBe(false);
-      if (!r.ok) expect(r.fieldErrors["payment.method"]).toContain("PortOne");
+      if (!r.ok) expect(r.fieldErrors["payment.method"]).toContain("토스페이먼츠");
     } finally {
       setGatewayForTest(undefined);
     }

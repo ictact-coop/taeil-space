@@ -206,7 +206,7 @@ sudo nano /srv/taeil/deploy/.env
 
 - `APP_ENCRYPTION_KEY`와 `.env` 전체를 **비밀번호 관리자 등 서버 밖에 보관**한다. 확인은 `sudo cat /srv/taeil/deploy/.env`.
   - 이 키를 잃어버리면 관리자 2단계 인증을 모두 다시 등록해야 하고, 백업에도 들어 있지 않다.
-- 결제(PortOne) 값은 비워 둔다. 계좌이체로 운영한다.
+- 결제(토스페이먼츠) 키는 비워 둔다. 계좌이체로 운영한다.
 
 ## 8. 첫 배포
 

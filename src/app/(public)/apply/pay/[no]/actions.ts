@@ -28,8 +28,8 @@ const messages: Record<string, string> = {
   amount_mismatch: "결제 금액이 신청 금액과 달라 결제를 취소하고 환불합니다. 기념관에 문의해 주세요.",
 };
 
-/** 결제창이 닫힌 뒤 호출. 브라우저가 알려 준 결과는 믿지 않고 서버가 PortOne에 조회해 확정한다. */
-export async function completePaymentAction(applicationNo: string, paymentId: string): Promise<CompleteResult> {
+/** 가짜 결제 뒤 호출. 브라우저가 알려 준 결과는 믿지 않고 서버가 게이트웨이에 조회해 확정한다. */
+async function completePaymentAction(applicationNo: string, paymentId: string): Promise<CompleteResult> {
   const view = await getApplicantView(applicationNo);
   const gateway = getGateway();
   if (!view || !gateway) return { ok: false, error: "신청 내역을 확인할 수 없습니다." };
@@ -40,7 +40,7 @@ export async function completePaymentAction(applicationNo: string, paymentId: st
   return { ok: true, outcome: out.outcome, message: messages[out.outcome] ?? "처리되었습니다." };
 }
 
-/** 개발·시연 환경의 가짜 결제 (PortOne 키가 없을 때만) */
+/** 개발·시연 환경의 가짜 결제 (토스페이먼츠 키가 없을 때만) */
 export async function fakePayAction(applicationNo: string, paymentId: string, amount: number): Promise<CompleteResult> {
   const gateway = getGateway();
   if (!(gateway instanceof FakeGateway)) return { ok: false, error: "테스트 결제를 쓸 수 없는 환경입니다." };

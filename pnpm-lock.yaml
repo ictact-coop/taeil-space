@@ -11,12 +11,9 @@ importers:
       '@node-rs/argon2':
         specifier: ^2.2.1
         version: 2.2.1
-      '@portone/browser-sdk':
-        specifier: ^0.1.11
-        version: 0.1.11
-      '@portone/server-sdk':
-        specifier: ^0.19.0
-        version: 0.19.0
+      '@tosspayments/tosspayments-sdk':
+        specifier: 2.10.0
+        version: 2.10.0
       drizzle-orm:
         specifier: ^0.45.3
         version: 0.45.3(@types/pg@8.23.1)(pg@8.23.0)
@@ -1071,12 +1068,6 @@ packages:
   '@oxc-project/types@0.151.0':
     resolution: {integrity: sha512-J1yXrIlNDZVzE3ada310xeAw7nH8yCAyLPuUIsjKatFPmfn5bS1oW+cM+QsGOtVWd5nhSpbwZWx/rue+r5Z+PA==}
 
-  '@portone/browser-sdk@0.1.11':
-    resolution: {integrity: sha512-4rOvbBbVztIhHL2PeWWW0RwoxD00pJirchCXGpEeJs3hbyegzJxgGvxqJM/Eh6y5y0k6oLQUHJuDj4LH2173NA==}
-
-  '@portone/server-sdk@0.19.0':
-    resolution: {integrity: sha512-JIbD9HEEqaYuuW0zKU/sapqH1HQBf/Len+8ZPnMRb7E7tHnqRGrKPLS+fom34xUTiF3ZVKTrDjHeQHQ2YZc2og==}
-
   '@rolldown/binding-android-arm-eabi@1.2.11':
     resolution: {integrity: sha512-A5kXfGKvKWWZE0TtPrfsvT+q4Y5d1QG8gGUzpYjGydM+fARM9MuX90PrXYXe0XbsDVgyxxNzHo6giCj90bsFNw==}
     engines: {node: ^20.19.0 || >=22.12.0}
@@ -1276,6 +1267,9 @@ packages:
 
   '@tailwindcss/postcss@4.3.3':
     resolution: {integrity: sha512-JTSZZGQi1AyKirbLN3azmjVzef92tcX7h+iSqPdaeStyFpGpDlKvvpxeOE8njhbUanbRwr3z8DyzhICWnMtQeg==}
+
+  '@tosspayments/tosspayments-sdk@2.10.0':
+    resolution: {integrity: sha512-nwpLRKPBwFvajv6MG2bCqB9dAyeHeIAhBaTeAEm9T0NHvjGrv11pGtWEF+GEXXwNGlof4LROZEKQEJMe808U7w==}
 
   '@tybys/wasm-util@0.10.4':
     resolution: {integrity: sha512-W3c4gRigFS0T/Ma4qIYF3GDAc5AQdHb1yL5znJT1Zv1YaD9Kitx656wBjvr19qbiosmZT8lWDM5BEMynUqX65A==}
@@ -4060,10 +4054,6 @@ snapshots:
 
   '@oxc-project/types@0.151.0': {}
 
-  '@portone/browser-sdk@0.1.11': {}
-
-  '@portone/server-sdk@0.19.0': {}
-
   '@rolldown/binding-android-arm-eabi@1.2.11':
     optional: true
 
@@ -4187,6 +4177,8 @@ snapshots:
       '@tailwindcss/oxide': 4.3.3
       postcss: 8.5.23
       tailwindcss: 4.3.3
+
+  '@tosspayments/tosspayments-sdk@2.10.0': {}
 
   '@tybys/wasm-util@0.10.4':
     dependencies:
