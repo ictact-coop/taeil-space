@@ -17,6 +17,7 @@ const items = [
   { href: "/admin/settings/notification", label: "알림" },
   { href: "/admin/settings/privacy", label: "개인정보" },
   { href: "/admin/settings/content", label: "안내·규정 문구" },
+  { href: "/admin/settings/business", label: "사업자 정보·약관" },
   { href: "/admin/settings/integrations", label: "연동 상태" },
 ];
 

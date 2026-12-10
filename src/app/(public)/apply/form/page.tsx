@@ -7,7 +7,7 @@ import { feeOptionUnitLabels, formatWon } from "@/domain/pricing/fee-schedule";
 import { describeDiscount } from "@/domain/pricing/discount-input";
 import { noticeLines } from "@/domain/messages/template";
 import { baseConsents, extraConsentCatalog, isExtraConsentKey, optionalConsents } from "@/domain/spaces/consents";
-import { describeRefundTiers } from "@/domain/refund/tiers";
+import { refundPolicyLines } from "@/domain/refund/policy-text";
 import { newUploadToken } from "@/server/booking/attachments";
 import { quote } from "@/server/booking/availability";
 import { findSpace, listActiveDiscounts, loadBookingContext } from "@/server/booking/context";
@@ -50,7 +50,7 @@ export default async function ApplicationFormPage({ searchParams }: { searchPara
 
   const s = ctx.settings;
   const bankTransfer = effectivePaymentMethod(s["payment.method"]) === "bankTransfer";
-  const refundText = `심사에서 반려되면 전액 환불합니다.\n승인 전 신청을 철회하면 ${s["payment.withdrawRefundPercent"]}%를 환불합니다.\n예약 확정 후 환불 요청이 정당하다고 인정되는 경우(당일 취소 불가)${s["payment.refundTiers"].length > 0 ? `: ${describeRefundTiers(s["payment.refundTiers"])}` : ""}\n기념관 사정으로 취소되면 전액 환불합니다.`;
+  const refundText = refundPolicyLines({ word: bankTransfer ? "입금" : "결제", withdrawRefundPercent: s["payment.withdrawRefundPercent"], refundTiers: s["payment.refundTiers"] }).join("\n");
   const texts: Record<string, string> = {
     privacy: s["content.privacyPolicy"],
     operationRules: s["content.operationRules"],

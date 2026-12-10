@@ -4,7 +4,7 @@ import { Paragraphs } from "@/components/public/paragraphs";
 import { RentalSteps } from "@/components/public/rental-steps";
 import { formatMinutes, formatWon } from "@/domain/pricing/fee-schedule";
 import { describeDiscount } from "@/domain/pricing/discount-input";
-import { describeRefundTiers } from "@/domain/refund/tiers";
+import { refundPolicyLines } from "@/domain/refund/policy-text";
 import { getPublicInfo } from "@/server/booking/public-data";
 import { effectivePaymentMethod } from "@/server/payments/gateway";
 import { db } from "@/server/db/client";
@@ -99,14 +99,13 @@ export default async function GuidePage() {
           <div className="rounded-lg border border-line bg-white p-5">
             <h2 className="font-serif text-xl text-navy">취소·환불 기준</h2>
             <ul className="mt-3 flex list-disc flex-col gap-2 pl-5 text-sm">
-              <li>심사에서 반려되면 {word} 금액 전액을 환불합니다.</li>
-              <li>승인 전에 신청을 철회하면 {s["payment.withdrawRefundPercent"]}%를 환불합니다.</li>
-              <li>
-                예약 확정 후 환불 요청이 정당하다고 인정되는 경우(당일 취소 불가)
-                {s["payment.refundTiers"].length > 0 && `: ${describeRefundTiers(s["payment.refundTiers"])}`}
-              </li>
-              <li>기념관 사정으로 취소되면 전액 환불합니다.</li>
+              {refundPolicyLines({ word, withdrawRefundPercent: s["payment.withdrawRefundPercent"], refundTiers: s["payment.refundTiers"] }).map((l) => (
+                <li key={l}>{l}</li>
+              ))}
             </ul>
+            <Link href="/refund-policy" className="mt-3 inline-block text-sm text-navy underline">
+              취소·환불 정책 자세히 보기
+            </Link>
           </div>
         </section>
 
