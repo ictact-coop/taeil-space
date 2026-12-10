@@ -41,7 +41,12 @@ cd "$DEPLOY_DIR"
 PREVIOUS="${APP_IMAGE%%:*}:previous"
 running_web="$($COMPOSE ps -q web 2>/dev/null || true)"
 if [ -n "$running_web" ]; then
-  docker tag "$(docker inspect --format '{{.Image}}' "$running_web")" "$PREVIOUS"
+  # 실행 중인 컨테이너의 이미지가 지워졌으면(docker image prune -af 등) 되돌리기용 이미지 없이 진행한다.
+  # 예전 :previous가 남아 있으면 지금 DB와 맞지 않는 옛 버전으로 되돌릴 수 있으므로 지운다.
+  if ! docker tag "$(docker inspect --format '{{.Image}}' "$running_web")" "$PREVIOUS" 2>/dev/null; then
+    docker rmi "$PREVIOUS" >/dev/null 2>&1 || true
+    log "경고: 지금 실행 중인 web의 이미지를 찾을 수 없어 되돌리기용 이미지 없이 배포합니다."
+  fi
 fi
 REGISTRY_IMAGE="$(env_get REGISTRY_IMAGE)"
 PULL_WAIT="${PULL_WAIT:-900}"
@@ -122,4 +127,19 @@ fi
 $COMPOSE ps
 log "배포 완료: $VERSION — https://$(env_get SITE_DOMAIN)/api/health"
 log "점검: $COMPOSE run --rm --no-deps web pnpm preflight"
-docker image prune -f --filter "until=720h" >/dev/null 2>&1 || true
+
+# 7. 옛 이미지 정리. 배포마다 버전 태그(:커밋)와 GitHub 이미지 태그가 쌓여 디스크를 채우므로
+#    지금 버전과 되돌리기용(:previous)만 남기고 나머지 앱 이미지 태그를 지운다(사용 중인 이미지는 지워지지 않는다).
+keep_id="$(docker image inspect --format '{{.Id}}' "$APP_IMAGE" 2>/dev/null || true)"
+prev_id="$(docker image inspect --format '{{.Id}}' "$PREVIOUS" 2>/dev/null || true)"
+for repo in "${APP_IMAGE%%:*}" ${REGISTRY_IMAGE:+"$REGISTRY_IMAGE"}; do
+  docker image ls --format '{{.Repository}}:{{.Tag}} {{.ID}}' "$repo" 2>/dev/null | while read -r ref id; do
+    case "$ref" in "$APP_IMAGE"|"$PREVIOUS"|*"<none>"*) continue ;; esac
+    full="$(docker image inspect --format '{{.Id}}' "$ref" 2>/dev/null || true)"
+    [ "$full" = "$keep_id" ] || [ "$full" = "$prev_id" ] && continue
+    docker rmi "$ref" >/dev/null 2>&1 || true
+  done
+done
+docker image prune -f >/dev/null 2>&1 || true
+docker builder prune -f --filter "until=168h" >/dev/null 2>&1 || true
+log "디스크: $(df -h / | awk 'NR==2 {print $4 " 남음 (" $5 " 사용)"}')"
