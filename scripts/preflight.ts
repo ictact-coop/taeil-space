@@ -46,10 +46,15 @@ if (provider === "smtp") {
 } else if (prod) fail(`EMAIL_PROVIDER=${provider}: 운영에서는 메일이 실제로 나가지 않습니다. smtp로 설정하세요.`);
 else warn(`EMAIL_PROVIDER=${provider} (개발용)`);
 if (env("PAYMENT_FAKE") === "1") (prod ? fail : warn)("PAYMENT_FAKE=1: 가짜 결제가 켜져 있습니다. 운영에서는 비워 두세요.");
-const portone = ["PORTONE_STORE_ID", "PORTONE_CHANNEL_KEY", "PORTONE_API_SECRET", "PORTONE_WEBHOOK_SECRET"].filter((k) => env(k));
-if (portone.length === 0) ok("PG 키 없음 → 계좌이체로 운영");
-else if (portone.length < 4) warn(`PortOne 키가 일부만 있습니다(${portone.join(", ")}). 4개를 모두 넣거나 모두 비우세요.`);
-else ok("PortOne 키 4개 설정됨 (결제 방식을 PG로 바꿀 수 있음)");
+const tossCk = env("TOSS_CLIENT_KEY");
+const tossSk = env("TOSS_SECRET_KEY");
+const keyMode = (k: string) => (k.startsWith("live_") ? "live" : k.startsWith("test_") ? "test" : "?");
+if (!tossCk && !tossSk) ok("PG 키 없음 → 계좌이체로 운영");
+else if (!tossCk || !tossSk) warn("토스페이먼츠 키가 하나만 있습니다. TOSS_CLIENT_KEY와 TOSS_SECRET_KEY를 모두 넣거나 모두 비우세요.");
+else if (tossCk.includes("_gck_") || tossSk.includes("_gsk_")) fail("결제위젯 연동 키(gck/gsk)입니다. 'API 개별 연동 키'(ck/sk)를 넣으세요.");
+else if (keyMode(tossCk) !== keyMode(tossSk)) fail(`클라이언트 키(${keyMode(tossCk)})와 시크릿 키(${keyMode(tossSk)})의 모드가 다릅니다.`);
+else if (keyMode(tossSk) === "test") (prod ? warn : ok)("토스페이먼츠 테스트 키 설정됨 (실제 돈은 나가지 않음)");
+else ok("토스페이먼츠 라이브 키 설정됨 (결제 방식을 PG로 바꿀 수 있음)");
 ok(`TRUST_PROXY_HOPS = ${env("TRUST_PROXY_HOPS") || "1(기본)"}`);
 
 section("파일 저장소");

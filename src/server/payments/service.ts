@@ -5,7 +5,7 @@ import { applications, payments, slotOccupancies, spaces } from "@/server/db/sch
 import type { Db } from "@/server/db/types";
 import { enqueueApplicationNotification, flushNotifications } from "@/server/notifications/queue";
 import { lockApplication, transition } from "@/server/applications/transition";
-import type { PaymentGateway } from "./gateway";
+import { TossGateway, type PaymentGateway } from "./gateway";
 import { createRefund, processRefund } from "./refunds";
 
 export type ConfirmOutcome =
@@ -83,6 +83,44 @@ export async function confirmPayment(db: Db, gateway: PaymentGateway, paymentId:
   return result;
 }
 
+export type ApproveOutcome = ConfirmOutcome | { outcome: "rejected"; applicationNo: string | null; reason: string };
+
+/**
+ * 토스페이먼츠 결제창에서 돌아온 뒤(successUrl) 결제를 승인하고 확정한다.
+ * - 승인 전에 주문번호·금액·결제 기한을 확인한다. 맞지 않으면 승인하지 않으므로 돈이 빠져나가지 않는다.
+ * - 승인한 뒤의 처리(신청 접수, 늦은 결제 환불 등)는 confirmPayment가 결제를 다시 조회해 한다.
+ * 같은 주소를 새로 고쳐도 결과가 같다(이미 승인된 결제는 다시 승인하지 않음).
+ */
+export async function approveCheckout(
+  db: Db,
+  gateway: PaymentGateway,
+  input: { paymentKey: string; orderId: string; amount: number },
+  now: Date = new Date(),
+): Promise<ApproveOutcome> {
+  const [pay] = await db.select().from(payments).where(eq(payments.orderId, input.orderId));
+  if (!pay) return { outcome: "unknown" };
+  const [app] = await db.select({ no: applications.applicationNo, status: applications.status }).from(applications).where(eq(applications.id, pay.applicationId));
+  const no = app?.no ?? null;
+  if (pay.status === "paid") return confirmPayment(db, gateway, input.orderId, now);
+  if (pay.method !== "pg" || pay.status !== "ready") return { outcome: "rejected", applicationNo: no, reason: "결제할 수 있는 주문이 아닙니다." };
+  if (!Number.isSafeInteger(input.amount) || input.amount !== pay.amount) return { outcome: "rejected", applicationNo: no, reason: "결제 금액이 신청 금액과 다릅니다." };
+  const [hold] = await db
+    .select({ id: slotOccupancies.id })
+    .from(slotOccupancies)
+    .where(and(eq(slotOccupancies.applicationId, pay.applicationId), eq(slotOccupancies.kind, "pending_payment"), gt(slotOccupancies.expiresAt, now)));
+  if (app?.status !== "pending_payment" || !hold) return { outcome: "rejected", applicationNo: no, reason: "결제 기한이 지났습니다. 결제는 진행되지 않았습니다. 다시 신청해 주세요." };
+
+  if (gateway instanceof TossGateway) {
+    const r = await gateway.approve(input.paymentKey, input.orderId, input.amount);
+    // 이미 승인된 결제(새로 고침 등)는 조회로 확정한다
+    if (!r.ok && r.code !== "ALREADY_PROCESSED_PAYMENT") {
+      await writeAudit(db, { actorType: "system", action: "payment.approve_failed", targetType: "payment", targetId: pay.id, after: { code: r.code, message: r.message } });
+      return { outcome: "rejected", applicationNo: no, reason: r.message };
+    }
+  }
+  return confirmPayment(db, gateway, input.orderId, now);
+}
+
 export interface CheckoutInfo {
   paymentId: string;
   amount: number;
@@ -125,7 +163,7 @@ export async function prepareCheckout(db: Db, applicationId: string, now: Date =
 }
 
 /**
- * 작업 프로세스: 웹훅이 오지 않았을 때를 대비해 결제 진행 중인 건을 PortOne에 다시 조회한다.
+ * 작업 프로세스: 웹훅이 오지 않았을 때를 대비해 결제 진행 중인 건을 결제대행사에 다시 조회한다.
  * 기한이 지난 뒤 들어온 결제도 여기서 찾아 자동 환불한다.
  */
 export async function reconcilePayments(db: Db, gateway: PaymentGateway, now: Date = new Date()): Promise<number> {

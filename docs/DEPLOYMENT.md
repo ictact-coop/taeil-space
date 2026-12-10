@@ -128,8 +128,8 @@ $C run --rm --no-deps web pnpm preflight --smtp                             # �
 
 ### 2.5 PG를 붙일 때 (나중에)
 
-1. `.env`에 PortOne 키 4개와 `PORTONE_MODE=live`를 넣는다.
-2. PortOne 콘솔에서 웹훅 주소를 `https://<도메인>/api/webhooks/portone`으로 등록한다.
+1. `.env`에 토스페이먼츠 API 개별 연동 키 2개(`TOSS_CLIENT_KEY`, `TOSS_SECRET_KEY`)를 넣는다(`live_`로 시작하면 실결제, `test_`면 테스트).
+2. 토스페이먼츠 상점관리자에서 웹훅 주소 `https://<도메인>/api/webhooks/tosspayments`(PAYMENT_STATUS_CHANGED)를 등록한다.
 3. `./deploy.sh`로 다시 배포한다.
 4. 관리자 화면에서 결제 방식을 PG로 바꾼다. 소액 실결제 점검은 체크리스트 D절대로 한다.
 

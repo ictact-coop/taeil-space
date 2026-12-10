@@ -16,13 +16,14 @@ import { applications, applicationStatusHistory as statusHistory, notificationLo
 import type { Db } from "@/server/db/types";
 import { memoryOutbox } from "@/server/notifications/mailer";
 import { flushNotifications } from "@/server/notifications/queue";
-import { FakeGateway, setGatewayForTest } from "@/server/payments/gateway";
+import { FakeGateway, setGatewayForTest, TossGateway } from "@/server/payments/gateway";
 import { completeManualRefund, MAX_REFUND_ATTEMPTS, processRefund, retryRefund } from "@/server/payments/refunds";
-import { confirmPayment, prepareCheckout, reconcilePayments } from "@/server/payments/service";
+import { approveCheckout, confirmPayment, prepareCheckout, reconcilePayments } from "@/server/payments/service";
 import { saveFeeSchedule } from "@/server/pricing/fee-service";
 import { saveSettingChanges } from "@/server/settings/service";
 import { setStorageForTest } from "@/server/storage/storage";
 import { createTestAdmin, createTestSpace, hasTestDb, resetTestDb } from "../helpers/db";
+import { startFakeToss } from "../helpers/fake-toss";
 
 const now = new Date("2026-10-29T01:00:00Z"); // KST 10/29 10:00
 
@@ -116,6 +117,38 @@ describe.skipIf(!hasTestDb)("단계 3 결제·심사·환불", () => {
     if (!checkout.ok) return;
     gateway.markPaid(checkout.checkout.paymentId, checkout.checkout.amount);
     expect(await confirmPayment(db, gateway, checkout.checkout.paymentId, now)).toMatchObject({ outcome: "paid" });
+  });
+
+  it("토스페이먼츠: 돌아온 결제를 금액·기한 확인 뒤 승인하고, 새로 고쳐도 한 번만 처리한다", async () => {
+    const toss = await startFakeToss("test_sk_flow");
+    try {
+      const tg = new TossGateway("test_sk_flow", toss.baseUrl);
+      const s = await submit();
+      const key = toss.authenticate(s.pay.orderId, s.pay.amount);
+      // 주소의 금액을 바꿔 오면 승인하지 않는다(돈이 나가지 않음)
+      expect(await approveCheckout(db, tg, { paymentKey: key, orderId: s.pay.orderId, amount: 100 }, now)).toMatchObject({ outcome: "rejected" });
+      expect(toss.calls.some((c) => c.path === "/v1/payments/confirm")).toBe(false);
+      expect(await approveCheckout(db, tg, { paymentKey: key, orderId: s.pay.orderId, amount: s.pay.amount }, now)).toMatchObject({ outcome: "paid" });
+      expect((await appOf(s.app.id)).status).toBe("submitted");
+      const [pay] = await db.select().from(payments).where(eq(payments.orderId, s.pay.orderId));
+      expect(pay).toMatchObject({ status: "paid", providerTxId: key });
+      expect(await approveCheckout(db, tg, { paymentKey: key, orderId: s.pay.orderId, amount: s.pay.amount }, now)).toMatchObject({ outcome: "already" });
+      expect(toss.calls.filter((c) => c.path === "/v1/payments/confirm")).toHaveLength(1);
+
+      // 반려 환불은 토스페이먼츠 결제 취소로 처리한다
+      expect(await rejectApplication(db, tg, { actor: rental, applicationId: s.app.id, reason: "일정이 중복되어 반려합니다." })).toEqual({ ok: true });
+      expect((await refundsOf(s.app.id))[0]).toMatchObject({ status: "succeeded", amount: s.pay.amount });
+      expect(toss.payments.get(s.pay.orderId)?.status).toBe("CANCELED");
+
+      // 결제 기한이 지난 뒤 돌아오면 승인하지 않는다
+      const late = await submit();
+      const lateKey = toss.authenticate(late.pay.orderId, late.pay.amount);
+      const after = new Date(now.getTime() + 31 * 60_000);
+      expect(await approveCheckout(db, tg, { paymentKey: lateKey, orderId: late.pay.orderId, amount: late.pay.amount }, after)).toMatchObject({ outcome: "rejected" });
+      expect(toss.payments.get(late.pay.orderId)?.status).toBe("IN_PROGRESS");
+    } finally {
+      await toss.close();
+    }
   });
 
   it("결제 금액이 다르면 진행하지 않고 받은 금액을 전액 환불한다", async () => {

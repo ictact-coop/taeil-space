@@ -77,7 +77,7 @@ async function markSucceeded(tx: DbOrTx, refund: typeof refunds.$inferSelect, pa
 }
 
 /**
- * 환불 처리. PG 결제는 PortOne 취소를 호출하고, 계좌이체는 담당자가 이체한 뒤 수동 완료한다.
+ * 환불 처리. PG 결제는 토스페이먼츠 결제 취소를 호출하고, 계좌이체는 담당자가 이체한 뒤 수동 완료한다.
  * 실패하면 시도 횟수를 늘리고, 최대 횟수를 넘으면 재처리 목록(failed)으로 보낸다.
  */
 export async function processRefund(db: Db, gateway: PaymentGateway | null, refundId: string): Promise<"succeeded" | "requested" | "failed" | "manual" | "skipped"> {
@@ -96,7 +96,7 @@ export async function processRefund(db: Db, gateway: PaymentGateway | null, refu
       await tx.update(refunds).set({ attemptCount: attempts, failureReason: "결제 연동이 설정되지 않았습니다.", status: attempts >= MAX_REFUND_ATTEMPTS ? "failed" : "requested" }).where(eq(refunds.id, refund.id));
       return attempts >= MAX_REFUND_ATTEMPTS ? ("failed" as const) : ("requested" as const);
     }
-    const result = await gateway.cancel(payment.orderId, refund.amount, refund.reason ?? "대관 환불");
+    const result = await gateway.cancel(payment.orderId, refund.amount, refund.reason ?? "대관 환불", `refund-${refund.id}`);
     if (result.status === "SUCCEEDED") {
       await markSucceeded(tx, refund, { attemptCount: attempts, providerRaw: result.raw as object });
       return "succeeded" as const;

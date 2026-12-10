@@ -3,8 +3,9 @@ import { getGateway, WebhookSignatureError } from "@/server/payments/gateway";
 import { confirmPayment } from "@/server/payments/service";
 
 /**
- * PortOne 웹훅 ([요구] 17장: 서명·위변조 검증 후 처리). 결제 관련 사건이면 결제를 다시 조회해 확정한다.
- * 같은 웹훅이 여러 번 와도 결과는 같다(멱등).
+ * 토스페이먼츠 웹훅(PAYMENT_STATUS_CHANGED). 서명이 없는 웹훅이므로 본문은 신호로만 쓰고,
+ * 주문번호로 결제를 다시 조회해 확정한다. 같은 웹훅이 여러 번 와도 결과는 같다(멱등).
+ * 토스페이먼츠는 200을 받지 못하면 다시 보내므로, 우리 쪽에 없는 주문도 200으로 답한다.
  */
 export async function POST(req: Request) {
   const gateway = getGateway();
@@ -16,10 +17,10 @@ export async function POST(req: Request) {
   try {
     event = await gateway.verifyWebhook(body, headers);
   } catch (e) {
-    if (e instanceof WebhookSignatureError) return new Response("invalid signature", { status: 401 });
+    if (e instanceof WebhookSignatureError) return new Response("invalid body", { status: 400 });
     return new Response("bad request", { status: 400 });
   }
-  if (event.paymentId && event.type.startsWith("Transaction.")) {
+  if (event.paymentId && event.type === "PAYMENT_STATUS_CHANGED" && /^[A-Za-z0-9_-]{6,64}$/.test(event.paymentId)) {
     await confirmPayment(db, gateway, event.paymentId);
   }
   return new Response("ok");
