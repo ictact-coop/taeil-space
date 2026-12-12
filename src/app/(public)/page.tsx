@@ -4,17 +4,14 @@ import { Paragraphs } from "@/components/public/paragraphs";
 import { RentalSteps } from "@/components/public/rental-steps";
 import { formatMinutes, formatWon } from "@/domain/pricing/fee-schedule";
 import { describeDiscount } from "@/domain/pricing/discount-input";
-import { refundPolicyLines } from "@/domain/refund/policy-text";
+import { refundFullCases, refundIntro, sameDayNote } from "@/domain/refund/policy-text";
 import { getPublicInfo } from "@/server/booking/public-data";
-import { effectivePaymentMethod } from "@/server/payments/gateway";
 import { db } from "@/server/db/client";
 
 export const dynamic = "force-dynamic";
 
 export default async function GuidePage() {
   const { settings: s, spaces, fee, discounts } = await getPublicInfo(db);
-  const bank = effectivePaymentMethod(s["payment.method"]) === "bankTransfer";
-  const word = bank ? "입금" : "결제";
 
   return (
     <>
@@ -98,11 +95,13 @@ export default async function GuidePage() {
           </div>
           <div className="rounded-lg border border-line bg-white p-5">
             <h2 className="font-serif text-xl text-navy">취소·환불 기준</h2>
-            <ul className="mt-3 flex list-disc flex-col gap-2 pl-5 text-sm">
-              {refundPolicyLines({ word, withdrawRefundPercent: s["payment.withdrawRefundPercent"], refundTiers: s["payment.refundTiers"] }).map((l) => (
+            <p className="mt-3 text-sm">{refundIntro}</p>
+            <ul className="mt-2 flex list-disc flex-col gap-2 pl-5 text-sm">
+              {refundFullCases.map((l) => (
                 <li key={l}>{l}</li>
               ))}
             </ul>
+            <p className="mt-3 text-sm font-semibold">{sameDayNote}</p>
             <Link href="/refund-policy" className="mt-3 inline-block text-sm text-navy underline">
               취소·환불 정책 자세히 보기
             </Link>

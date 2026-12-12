@@ -206,7 +206,7 @@ describe.skipIf(!hasTestDb)("단계 1 설정 서비스", () => {
       const now = new Date("2026-10-07T00:00:00Z");
       let items = await computeReadiness(db, now);
       expect(items.find((i) => i.id === "payment.bankTransferHoldHours")?.state).toBe("confirm");
-      expect(items.find((i) => i.id === "payment.refundTiers")?.state).toBe("todo");
+      expect(items.find((i) => i.id === "payment.refundTiers")?.state).toBe("confirm");
       expect(items.find((i) => i.id === "fees")?.state).toBe("ok");
 
       const r = await confirmSettings(db, { actor: system, keys: ["payment.bankTransferHoldHours"], reason: "제안값 확정", now });

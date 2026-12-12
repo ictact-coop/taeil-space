@@ -7,7 +7,7 @@ import { feeOptionUnitLabels, formatWon } from "@/domain/pricing/fee-schedule";
 import { describeDiscount } from "@/domain/pricing/discount-input";
 import { noticeLines } from "@/domain/messages/template";
 import { baseConsents, extraConsentCatalog, isExtraConsentKey, optionalConsents } from "@/domain/spaces/consents";
-import { refundPolicyLines } from "@/domain/refund/policy-text";
+import { refundRulesText } from "@/domain/refund/policy-text";
 import { newUploadToken } from "@/server/booking/attachments";
 import { quote } from "@/server/booking/availability";
 import { findSpace, listActiveDiscounts, loadBookingContext } from "@/server/booking/context";
@@ -50,7 +50,7 @@ export default async function ApplicationFormPage({ searchParams }: { searchPara
 
   const s = ctx.settings;
   const bankTransfer = effectivePaymentMethod(s["payment.method"]) === "bankTransfer";
-  const refundText = refundPolicyLines({ word: bankTransfer ? "입금" : "결제", withdrawRefundPercent: s["payment.withdrawRefundPercent"], refundTiers: s["payment.refundTiers"] }).join("\n");
+  const refundText = refundRulesText();
   const texts: Record<string, string> = {
     privacy: s["content.privacyPolicy"],
     operationRules: s["content.operationRules"],

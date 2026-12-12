@@ -303,7 +303,8 @@ export const settingDefinitions = {
     description: "예약확정 후 신청자가 취소할 때, 이용일까지 남은 기간에 따라 돌려주는 비율입니다. 어느 구간에도 들지 않으면 환불하지 않습니다. 이용자가 결제 전에 동의하는 규정입니다.",
     refs: ["P-06", "AT-09"],
     requiredBeforeOpen: true,
-    defaultValue: [],
+    // 취소·환불 정책: 이용예정일 전날까지 취소하면 전액, 당일 취소는 환불 없음
+    defaultValue: [{ daysBefore: 1, percent: 100 }],
   }),
   "payment.postConfirmRefundMode": enumeration({
     group: "payment",
@@ -544,9 +545,9 @@ export const settingDefinitions = {
   }),
   "business.refundPolicyExtra": text({
     group: "business",
-    label: "취소·환불 정책 추가 안내",
-    description: "'취소·환불 정책' 화면에서 환불 기준 아래에 표시합니다(서비스 제공 시점, 환불 방법·시기 등).",
-    defaultValue: "- 서비스 제공 시점: 대관은 예약 확정 후 신청한 이용 일시에 제공됩니다.\n- 환불 신청: '나의 대관'에서 취소를 신청하거나 대관 문의 전화로 요청합니다.\n- 환불 방법: 카드 등 온라인 결제는 결제를 취소하고, 계좌이체는 신청자가 알려 준 계좌로 돌려드립니다.\n- 환불 시기: 환불이 결정된 날부터 3영업일 안에 처리합니다(카드 취소는 카드사 사정에 따라 며칠 더 걸릴 수 있습니다).",
+    label: "취소·환불 정책 추가 안내(선택)",
+    description: "'취소·환불 정책' 화면 맨 아래 '추가 안내'에 표시합니다. 비우면 표시하지 않습니다.",
+    defaultValue: "",
     multiline: true,
     maxLength: 5000,
   }),
