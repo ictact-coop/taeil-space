@@ -21,6 +21,17 @@ export const changeRules = [
   "변경이 필요하면 기존 신청을 취소한 뒤 다시 신청해 주세요. 이때 환불은 위 환불 기준을 따릅니다.",
 ] as const;
 
+export const cancelMethodRules = [
+  "'나의 대관'에서 직접 취소하거나 대관 문의 전화로 요청할 수 있습니다.",
+  "환불 여부는 취소를 요청한 시각과 관계없이, 취소 처리가 완료된 시각을 기준으로 판단합니다. ('나의 대관'에서 직접 취소한 경우와 담당자가 대신 처리한 경우 모두 같습니다.)",
+  "'나의 대관'에서 직접 취소하면 바로 처리됩니다. 전화 요청은 평일 09:30~18:30에만 처리하며, 그 외 시간에 요청한 건은 다음 근무일에 처리됩니다.",
+] as const;
+
+export const refundMethodRules = [
+  "카드 결제는 결제를 취소하고, 계좌이체는 신청자가 알려 준 계좌로 환불됩니다.",
+  "환불이 결정된 날부터 3영업일(주말·공휴일·휴관일 제외) 안에 처리합니다. 카드 취소는 카드사 사정에 따라 며칠 더 걸릴 수 있습니다.",
+] as const;
+
 export const serviceLine = "결제 후 담당자가 승인하면 예약이 확정되며, 서비스는 신청한 이용 일시에 제공됩니다.";
 
 const md = (date: string) => {
@@ -39,5 +50,18 @@ export function bookingWindowLine(today: string, months: number | undefined): st
 
 /** 신청서 동의 항목에 펼쳐 보이는 환불 규정 전문 */
 export function refundRulesText(): string {
-  return [refundIntro, ...refundFullCases.map((c) => `- ${c}`), sameDayNote, "", "변경 및 일부 취소", ...changeRules.map((c) => `- ${c}`)].join("\n");
+  return [
+    refundIntro,
+    ...refundFullCases.map((c) => `- ${c}`),
+    sameDayNote,
+    "",
+    "변경 및 일부 취소",
+    ...changeRules.map((c) => `- ${c}`),
+    "",
+    "취소 방법과 기준",
+    ...cancelMethodRules.map((c) => `- ${c}`),
+    "",
+    "환불 방법과 시기",
+    ...refundMethodRules.map((c) => `- ${c}`),
+  ].join("\n");
 }
