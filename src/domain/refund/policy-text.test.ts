@@ -11,5 +11,7 @@ describe("취소·환불 정책 문구", () => {
     const t = refundRulesText();
     expect(t).toContain("이용예정일 전날까지 대관 취소 처리가 완료된 경우");
     expect(t).toContain("※ 이용 당일 취소는 환불되지 않습니다.");
+    expect(t).toContain("취소 처리가 완료된 시각을 기준으로 판단합니다");
+    expect(t).toContain("3영업일(주말·공휴일·휴관일 제외)");
   });
 });
