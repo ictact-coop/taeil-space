@@ -242,12 +242,14 @@ export const settingDefinitions = {
     requiredBeforeOpen: true,
     group: "payment",
     label: "결제 방식",
-    description: "PG 연동 전에는 계좌이체로 운영합니다(신청 → 입금 → 담당자 입금 확인 → 심사·승인). PG(토스페이먼츠)는 연동 키를 설정한 뒤 선택할 수 있습니다.",
+    description:
+      "PG 연동 전에는 계좌이체로 운영합니다(신청 → 입금 → 담당자 입금 확인 → 심사·승인). 온라인 결제(PG)와 '신청자가 선택'은 토스페이먼츠 연동 키를 설정한 뒤 고를 수 있습니다. '신청자가 선택'이면 결제 화면에 카드 결제와 입금 계좌가 함께 나오고, 입금 기한은 계좌이체 입금 기한을 따릅니다.",
     refs: ["P-09"],
     defaultValue: "bankTransfer",
     options: [
       { value: "pg", label: "온라인 결제(PG)" },
       { value: "bankTransfer", label: "계좌이체(담당자 입금 확인)" },
+      { value: "choice", label: "신청자가 선택(카드 결제·계좌이체)" },
     ],
   }),
   "payment.pgHoldMinutes": integer({
@@ -451,6 +453,22 @@ export const settingDefinitions = {
       "2. 신청하신 분과 입금자가 다른 경우, 입금자명을 신청하신 분 이름으로 입금해주세요.",
       "3. 담당자의 심사 후 반려될 수 있습니다.",
     ].join("\n"),
+    multiline: true,
+    maxLength: 2000,
+  }),
+  "content.homePopup": text({
+    group: "content",
+    label: "첫 페이지 알림 팝업",
+    description: "대관 안내(첫 페이지)를 열면 뜨는 알림 창의 문구입니다. 빈 줄로 문단을 나눕니다. 비우면 띄우지 않습니다. 이용자가 '오늘 하루 보지 않기'를 누르면 그날은 다시 뜨지 않습니다.",
+    defaultValue: "※ 계좌이체 외 결제방식(카드 등)은 테스트 중으로 이용할 수 없습니다. 계좌이체를 선택해 주세요.",
+    multiline: true,
+    maxLength: 2000,
+  }),
+  "content.submitExtraPopup": text({
+    group: "content",
+    label: "신청 시 추가 알림 팝업",
+    description: "신청서에서 '신청 전 확인 안내' 팝업을 확인한 뒤, 신청이 제출되기 전에 한 번 더 뜨는 알림 창의 문구입니다. 비우면 띄우지 않습니다.",
+    defaultValue: "※ 계좌이체 외 결제방식(카드 등)은 테스트 중으로 이용할 수 없습니다. 계좌이체를 선택해 주세요.",
     multiline: true,
     maxLength: 2000,
   }),

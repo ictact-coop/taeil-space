@@ -2,7 +2,8 @@
 
 import { getApplicantView } from "@/server/applicant/current";
 import { db } from "@/server/db/client";
-import { FakeGateway, getGateway, publicPaymentConfig } from "@/server/payments/gateway";
+import { effectivePaymentMethod, FakeGateway, getGateway, publicPaymentConfig } from "@/server/payments/gateway";
+import { getSettings } from "@/server/settings/service";
 import { confirmPayment, prepareCheckout, type CheckoutInfo } from "@/server/payments/service";
 
 export type CheckoutResult =
@@ -14,7 +15,8 @@ export async function startCheckoutAction(applicationNo: string): Promise<Checko
   if (!view) return { ok: false, error: "신청 내역을 확인할 수 없습니다." };
   const config = publicPaymentConfig();
   if (config.mode === "none") return { ok: false, error: "온라인 결제가 아직 설정되지 않았습니다. 기념관에 문의해 주세요." };
-  const r = await prepareCheckout(db, view.application.id);
+  const settings = await getSettings(db);
+  const r = await prepareCheckout(db, view.application.id, new Date(), { allowCardForBankTransfer: effectivePaymentMethod(settings["payment.method"]) === "choice" });
   if (!r.ok) return r;
   return { ok: true, checkout: { ...r.checkout, expiresAt: r.checkout.expiresAt.toISOString() }, config };
 }

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { sanitizeHtml } from "@/lib/sanitize-html";
+import { NoticePopup } from "@/components/public/notice-popup";
 import { Paragraphs } from "@/components/public/paragraphs";
 import { RentalSteps } from "@/components/public/rental-steps";
 import { formatMinutes, formatWon } from "@/domain/pricing/fee-schedule";
@@ -15,6 +16,7 @@ export default async function GuidePage() {
 
   return (
     <>
+      {s["content.homePopup"].trim() && <NoticePopup text={s["content.homePopup"]} />}
       <section
         className="relative bg-[#5795c6] bg-[length:auto_360px] bg-right-bottom bg-no-repeat md:bg-cover"
         style={{ backgroundImage: "url(/images/hero.jpg)" }}

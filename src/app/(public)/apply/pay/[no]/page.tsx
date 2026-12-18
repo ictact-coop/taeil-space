@@ -10,7 +10,7 @@ import { fillTemplate } from "@/domain/messages/template";
 import { templateVars } from "@/server/notifications/queue";
 import { getApplicantView } from "@/server/applicant/current";
 import { db } from "@/server/db/client";
-import { publicPaymentConfig } from "@/server/payments/gateway";
+import { effectivePaymentMethod, publicPaymentConfig } from "@/server/payments/gateway";
 import { getSettings } from "@/server/settings/service";
 import { Countdown } from "./countdown";
 import { PayButton } from "./pay-button";
@@ -35,7 +35,8 @@ export default async function PayPage({ params }: { params: Promise<{ no: string
   const { application: app, spaceName, payment, files } = found;
   const settings = await getSettings(db);
   const expiresAt = found.holdExpiresAt;
-  const bank = payment?.method === "bank_transfer";
+  // 계좌이체 입금을 기다리는 신청(신청자 선택 방식에서 카드 결제를 시도한 뒤에도 계좌이체로 낼 수 있다)
+  const bank = found.waitingDeposit || payment?.method === "bank_transfer";
   const overdue = expiresAt !== null && expiresAt <= new Date();
   const pending = app.status === "pending_payment" && expiresAt !== null && (bank || !overdue);
   // 지금 설정값(오타 수정 등 반영)을 쓰고, 비어 있으면 신청 당시 안내된 값을 쓴다(알림 메일과 같은 규칙)
@@ -48,7 +49,8 @@ export default async function PayPage({ params }: { params: Promise<{ no: string
   const accountLine = infoLines[accountIdx >= 0 ? accountIdx : 0] ?? "";
   const restInfo = infoLines.filter((_, i) => i !== (accountIdx >= 0 ? accountIdx : 0)).join("\n");
   const depositorGuide = fillTemplate(settings["payment.depositorNameGuide"], templateVars(app, spaceName));
-  const word = bank ? "입금" : "결제";
+  const cardToo = bank && !overdue && effectivePaymentMethod(settings["payment.method"]) === "choice";
+  const word = cardToo ? "결제" : bank ? "입금" : "결제";
   const time = `${formatKst(app.startsAt).slice(0, 13)} ${formatKst(app.startsAt).slice(-5)}–${formatKst(app.endsAt).slice(-5)}`;
 
   return (
@@ -75,6 +77,13 @@ export default async function PayPage({ params }: { params: Promise<{ no: string
             <Link href="/apply" className="btn-primary mt-4">
               다시 신청하기
             </Link>
+          </>
+        ) : app.status === "pending_payment" && cardToo ? (
+          <>
+            <h1 className="mt-2 font-serif text-2xl text-navy">신청을 받았습니다. 결제 방법을 골라 주세요</h1>
+            <p className="mt-2 text-sm text-muted">
+              카드로 결제하거나 아래 계좌로 입금할 수 있습니다. 기한까지 이 일정을 다른 신청자가 고를 수 없도록 잡아 두었습니다. 카드 결제는 바로, 계좌이체는 담당자가 입금을 확인하면 신청이 접수되고 심사를 시작합니다. 입금 안내는 이메일({app.contactEmail})로도 보냈습니다.
+            </p>
           </>
         ) : app.status === "pending_payment" && bank ? (
           <>
@@ -120,9 +129,16 @@ export default async function PayPage({ params }: { params: Promise<{ no: string
           )}
         </dl>
 
-        {pending && payment?.method === "bank_transfer" && (
+        {pending && cardToo && (
           <div className="mt-6 rounded bg-cream p-4 text-sm">
-            <p className="font-semibold text-navy">입금 계좌</p>
+            <p className="font-semibold text-navy">1. 카드로 결제</p>
+            <p className="mt-1 text-xs text-muted">결제가 끝나면 바로 신청이 접수되고 담당자 심사가 시작됩니다.</p>
+            <PayButton applicationNo={app.applicationNo} mode={publicPaymentConfig().mode} />
+          </div>
+        )}
+        {pending && bank && (
+          <div className="mt-6 rounded bg-cream p-4 text-sm">
+            <p className="font-semibold text-navy">{cardToo ? "2. 계좌이체로 입금" : "입금 계좌"}</p>
             {bankInfo ? (
               <>
                 {/* 계좌번호가 든 줄(은행·계좌번호·예금주)을 크게, 나머지 줄(문의처 등)은 그 아래에 */}
@@ -141,7 +157,7 @@ export default async function PayPage({ params }: { params: Promise<{ no: string
             )}
           </div>
         )}
-        {pending && payment?.method === "pg" && (
+        {pending && !bank && payment?.method === "pg" && (
           <div className="mt-6 rounded bg-cream p-4 text-sm">
             <p className="font-semibold text-navy">카드로 결제해 주세요</p>
             <p className="mt-1 text-xs text-muted">결제가 확인되면 신청이 접수되고 담당자 심사가 시작됩니다.</p>

@@ -15,7 +15,8 @@ export const dynamic = "force-dynamic";
 export default async function ApplyPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const q = await searchParams;
   const [spaces, settings] = await Promise.all([listPublicSpaces(db), getSettings(db)]);
-  const payLabel = effectivePaymentMethod(settings["payment.method"]) === "bankTransfer" ? "입금" : "결제";
+  const payMethod = effectivePaymentMethod(settings["payment.method"]);
+  const payLabel = payMethod === "bankTransfer" ? "입금" : payMethod === "choice" ? "결제·입금" : "결제";
   const selected = spaces.find((s) => s.code === q.space) ?? null;
   const latest = latestBookableDate(kstDateOf(new Date()), settings["application.maxAdvanceMonths"]);
   const time = (v?: string) => (v && /^\d{2}:\d{2}$/.test(v) ? v : null);
