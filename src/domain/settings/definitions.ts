@@ -459,7 +459,7 @@ export const settingDefinitions = {
   "content.homePopup": text({
     group: "content",
     label: "첫 페이지 알림 팝업",
-    description: "대관 안내(첫 페이지)를 열면 뜨는 알림 창의 문구입니다. 빈 줄로 문단을 나눕니다. 비우면 띄우지 않습니다. 이용자가 '오늘 하루 보지 않기'를 누르면 그날은 다시 뜨지 않습니다.",
+    description: "대관 안내(첫 페이지)를 열면 뜨는 알림 창의 문구입니다. 빈 줄로 문단을 나눕니다. 첫 페이지를 열 때마다 뜹니다. 비우면 띄우지 않습니다.",
     defaultValue: "※ 계좌이체 외 결제방식(카드 등)은 테스트 중으로 이용할 수 없습니다. 계좌이체를 선택해 주세요.",
     multiline: true,
     maxLength: 2000,
