@@ -49,7 +49,7 @@ export default async function MyApplicationPage({
     );
   }
   const { application: a, spaceName } = view;
-  const bank = view.payment?.method === "bank_transfer";
+  const bank = view.waitingDeposit || view.payment?.method === "bank_transfer";
   const word = bank ? "입금" : "결제";
   const settings = await getSettings(db);
   const step = a.status === "pending_payment" ? 3 : 4;

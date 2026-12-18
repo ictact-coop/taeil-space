@@ -49,7 +49,8 @@ export default async function ApplicationFormPage({ searchParams }: { searchPara
   if (check.feeMissing) return <Problem message="요금표가 준비되지 않아 지금은 신청할 수 없습니다." back={back} />;
 
   const s = ctx.settings;
-  const bankTransfer = effectivePaymentMethod(s["payment.method"]) === "bankTransfer";
+  const payMethod = effectivePaymentMethod(s["payment.method"]);
+  const bankTransfer = payMethod !== "pg";
   const refundText = refundRulesText();
   const texts: Record<string, string> = {
     privacy: s["content.privacyPolicy"],
@@ -66,7 +67,7 @@ export default async function ApplicationFormPage({ searchParams }: { searchPara
       <p className="text-xs font-semibold text-brick">대관 신청</p>
       <h1 className="mt-1 font-serif text-3xl text-navy">신청정보 입력</h1>
       <div className="my-6 flex flex-wrap items-center justify-between gap-3">
-        <Steps current={2} payLabel={bankTransfer ? "입금" : "결제"} />
+        <Steps current={2} payLabel={payMethod === "bankTransfer" ? "입금" : payMethod === "choice" ? "결제·입금" : "결제"} />
         <Link href={`/apply?${new URLSearchParams({ space: space.code, date: q.date, start: q.start!, end: q.end! }).toString()}`} className="text-sm text-navy underline">
           ‹ 일정 다시 고르기
         </Link>
@@ -92,6 +93,7 @@ export default async function ApplicationFormPage({ searchParams }: { searchPara
           initialPrice: check.price,
           bankTransfer,
           depositHours: s["payment.bankTransferHoldHours"],
+          extraPopup: s["content.submitExtraPopup"],
           submitNotices: noticeLines(s["content.submitNotices"].replaceAll("{입금기한}", `${s["payment.bankTransferHoldHours"]}시간`)),
         }}
       />

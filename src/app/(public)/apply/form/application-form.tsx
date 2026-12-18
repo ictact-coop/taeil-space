@@ -20,6 +20,8 @@ export interface FormProps {
   initialPrice: Price | null;
   /** 계좌이체로 받는지 (PG 연동 전) */
   bankTransfer: boolean;
+  /** 신청 전 확인 팝업 다음에 한 번 더 띄우는 알림(비우면 없음) */
+  extraPopup: string;
   /** 계좌이체 입금 기한(시간) */
   depositHours: number;
   /** 신청하기 전 확인 팝업 문구(줄마다 한 항목) */
@@ -477,7 +479,7 @@ function Body({
         <p className="mt-4 text-xs text-muted">
           {`다음 단계에서 카드 결제 또는 계좌이체를 선택할 수 있습니다. 계좌이체는 신청 후 ${props.depositHours}시간 안에 입금해 주세요. 결제(입금)가 확인되면 담당자가 심사하며, 반려되면 결제 금액 전액을 돌려드립니다.`}
         </p>
-        <SubmitConfirm notices={props.submitNotices} disabled={pending || uploading} label={pending ? "제출 중…" : props.bankTransfer ? "신청하기 →" : "신청하고 결제하기 →"} />
+        <SubmitConfirm notices={props.submitNotices} extraNotice={props.extraPopup} disabled={pending || uploading} label={pending ? "제출 중…" : props.bankTransfer ? "신청하기 →" : "신청하고 결제하기 →"} />
       </aside>
     </form>
   );

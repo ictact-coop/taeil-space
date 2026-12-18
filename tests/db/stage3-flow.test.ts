@@ -328,6 +328,33 @@ describe.skipIf(!hasTestDb)("단계 3 결제·심사·환불", () => {
     }
   });
 
+  it("신청자 선택: 계좌이체로 받아 두고, 카드로 결제하면 입금 대기 건을 닫는다", async () => {
+    setGatewayForTest(gateway);
+    const at = new Date("2026-01-01T00:00:00Z");
+    await saveSettingChanges(db, { actor: system, rawValues: { "payment.method": "choice" }, effectiveFrom: at, reason: "선택 방식", now: at });
+    try {
+      const s = await submit("choice@example.org");
+      expect(s.pay.method).toBe("bank_transfer");
+      const hold = await occOf(s.app.id);
+      expect(hold!.expiresAt!.getTime() - now.getTime()).toBeGreaterThan(3_600_000); // 계좌이체 입금 기한
+      // 선택 방식이 아니면 카드 결제를 열 수 없다
+      expect((await prepareCheckout(db, s.app.id, now)).ok).toBe(false);
+      const c = await prepareCheckout(db, s.app.id, now, { allowCardForBankTransfer: true });
+      expect(c.ok).toBe(true);
+      if (!c.ok) return;
+      gateway.markPaid(c.checkout.paymentId, c.checkout.amount);
+      expect(await confirmPayment(db, gateway, c.checkout.paymentId, now)).toMatchObject({ outcome: "paid" });
+      expect((await appOf(s.app.id)).status).toBe("submitted");
+      const rows = await db.select().from(payments).where(eq(payments.applicationId, s.app.id));
+      expect(rows.map((r) => `${r.method}:${r.status}`).sort()).toEqual(["bank_transfer:cancelled", "pg:paid"]);
+      // 계좌이체 입금 확인은 더 이상 할 수 없다
+      expect(await confirmDeposit(db, { actor: rental, applicationId: s.app.id })).toMatchObject({ ok: false });
+    } finally {
+      const back = new Date("2026-01-01T00:00:01Z");
+      await saveSettingChanges(db, { actor: system, rawValues: { "payment.method": "pg" }, effectiveFrom: back, reason: "원복", now: back });
+    }
+  });
+
   it("PG 환불이 계속 실패하면 재처리 목록으로 보내고, 다시 시도할 수 있다", async () => {
     const s = await paid();
     gateway.failNextCancel = true;

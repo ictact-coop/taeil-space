@@ -291,6 +291,7 @@ export async function submitApplication(db: Db, raw: Record<string, unknown>, me
       await tx.insert(payments).values({
         applicationId: app!.id,
         orderId: `${applicationNo}-${randomBytes(4).toString("hex")}`,
+        // choice(신청자 선택)도 계좌이체로 받아 두고, 결제 화면에서 카드를 고르면 카드 결제 기록을 따로 만든다
         method: free ? "free" : method === "pg" ? "pg" : "bank_transfer",
         amount: price.total,
         status: free ? "paid" : "ready",
@@ -314,7 +315,7 @@ export async function submitApplication(db: Db, raw: Record<string, unknown>, me
         ip: meta.ip,
       });
       // 계좌이체: 입금 안내 메일(신청자)과 입금 확인 요청(담당자)
-      if (!free && method === "bankTransfer") await enqueueApplicationNotification(tx, "awaiting_deposit", app!.id);
+      if (!free && method !== "pg") await enqueueApplicationNotification(tx, "awaiting_deposit", app!.id);
       return { ok: true, applicationNo, accessToken, status, total: price.total, expiresAt } as const;
     });
     if (result.ok) await flushNotifications(db).catch(() => undefined);

@@ -27,7 +27,8 @@ export async function getApplicationForApplicant(
     .where(and(eq(applications.applicationNo, applicationNo), or(...access)));
   if (!row) return null;
   const id = row.application.id;
-  const [payment] = await db.select().from(payments).where(eq(payments.applicationId, id)).orderBy(desc(payments.createdAt)).limit(1);
+  const paymentRows = await db.select().from(payments).where(eq(payments.applicationId, id)).orderBy(desc(payments.createdAt));
+  const payment = paymentRows[0];
   const files = await db
     .select({ id: attachments.id, name: attachments.originalName, kind: attachments.kind, size: attachments.size })
     .from(attachments)
@@ -38,7 +39,7 @@ export async function getApplicationForApplicant(
     .select({ expiresAt: slotOccupancies.expiresAt })
     .from(slotOccupancies)
     .where(and(eq(slotOccupancies.applicationId, id), eq(slotOccupancies.kind, "pending_payment")));
-  return { ...row, payment: payment ?? null, files, history, refunds: refundRows, holdExpiresAt: hold?.expiresAt ?? null };
+  return { ...row, payment: payment ?? null, waitingDeposit: paymentRows.some((r) => r.method === "bank_transfer" && r.status === "ready"), files, history, refunds: refundRows, holdExpiresAt: hold?.expiresAt ?? null };
 }
 
 export function listApplicationsForPrincipal(db: DbOrTx, principal: { email: string | null; applicationIds: string[] | null }) {

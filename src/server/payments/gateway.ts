@@ -253,9 +253,11 @@ export function tossKeyMode(key: string | undefined): "test" | "live" | null {
 }
 
 /**
- * 실제로 쓰는 결제 방식. 설정이 PG여도 연동 키가 없으면(운영) 계좌이체로 받는다.
+ * 실제로 쓰는 결제 방식. 설정이 PG·신청자 선택이어도 연동 키가 없으면(운영) 계좌이체로 받는다.
+ * choice: 계좌이체로 신청을 받되(입금 기한·입금 안내 그대로), 결제 화면에서 카드 결제도 고를 수 있다.
  * 신청 처리와 이용자 화면 문구가 같은 판단을 쓰도록 여기 둔다.
  */
-export function effectivePaymentMethod(settingValue: "pg" | "bankTransfer"): "pg" | "bankTransfer" {
-  return settingValue === "pg" && getGateway() ? "pg" : "bankTransfer";
+export function effectivePaymentMethod(settingValue: "pg" | "bankTransfer" | "choice"): "pg" | "bankTransfer" | "choice" {
+  if (settingValue === "bankTransfer" || !getGateway()) return "bankTransfer";
+  return settingValue;
 }

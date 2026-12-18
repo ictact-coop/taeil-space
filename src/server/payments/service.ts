@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { and, desc, eq, gt, inArray, isNull, lt } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNull, lt, ne } from "drizzle-orm";
 import { writeAudit } from "@/server/audit/log";
 import { applications, payments, slotOccupancies, spaces } from "@/server/db/schema";
 import type { Db } from "@/server/db/types";
@@ -68,6 +68,11 @@ export async function confirmPayment(db: Db, gateway: PaymentGateway, paymentId:
       .for("update");
     if (app.status === "pending_payment" && hold) {
       await tx.update(slotOccupancies).set({ kind: "held", expiresAt: null }).where(eq(slotOccupancies.id, hold.id));
+      // 신청자 선택(카드·계좌이체)에서 카드로 낸 경우: 기다리던 계좌이체 입금 건은 닫는다(담당자가 잘못 입금 확인하지 않도록)
+      await tx
+        .update(payments)
+        .set({ status: "cancelled", failureReason: "카드 결제로 대체" })
+        .where(and(eq(payments.applicationId, app.id), eq(payments.status, "ready"), ne(payments.id, pay.id)));
       await transition(tx, app, "submitted", { actorType: "system", reason: "결제 완료", patch: { paidAt: remote.paidAt ?? now } });
       await enqueueApplicationNotification(tx, "submitted", app.id);
       return { outcome: "paid", applicationNo: no };
@@ -131,8 +136,14 @@ export interface CheckoutInfo {
 
 /**
  * 결제창을 열기 전 준비: 결제대기이고 기한이 남은 신청만. 이전 시도가 실패했으면 새 주문번호를 만든다.
+ * allowCardForBankTransfer(신청자 선택 방식)면 계좌이체로 받은 신청도 카드 결제 기록을 새로 만들어 카드로 낼 수 있다.
  */
-export async function prepareCheckout(db: Db, applicationId: string, now: Date = new Date()): Promise<{ ok: true; checkout: CheckoutInfo } | { ok: false; error: string }> {
+export async function prepareCheckout(
+  db: Db,
+  applicationId: string,
+  now: Date = new Date(),
+  opts: { allowCardForBankTransfer?: boolean } = {},
+): Promise<{ ok: true; checkout: CheckoutInfo } | { ok: false; error: string }> {
   return db.transaction(async (tx) => {
     const app = await lockApplication(tx, { id: applicationId });
     if (!app || app.status !== "pending_payment") return { ok: false, error: "결제할 수 있는 신청이 아닙니다." } as const;
@@ -141,10 +152,12 @@ export async function prepareCheckout(db: Db, applicationId: string, now: Date =
       .from(slotOccupancies)
       .where(and(eq(slotOccupancies.applicationId, app.id), eq(slotOccupancies.kind, "pending_payment"), gt(slotOccupancies.expiresAt, now)));
     if (!hold?.expiresAt) return { ok: false, error: "결제 기한이 지났습니다. 다시 신청해 주세요." } as const;
-    const [last] = await tx.select().from(payments).where(eq(payments.applicationId, app.id)).orderBy(desc(payments.createdAt)).limit(1);
-    if (!last || last.method !== "pg") return { ok: false, error: "온라인 결제 대상이 아닙니다." } as const;
-    let paymentId = last.orderId;
-    if (last.status !== "ready") {
+    const rows = await tx.select().from(payments).where(eq(payments.applicationId, app.id)).orderBy(desc(payments.createdAt));
+    const last = rows.find((r) => r.method === "pg");
+    const waitingDeposit = rows.some((r) => r.method === "bank_transfer" && r.status === "ready");
+    if (!last && !(opts.allowCardForBankTransfer && waitingDeposit)) return { ok: false, error: "온라인 결제 대상이 아닙니다." } as const;
+    let paymentId = last?.orderId ?? "";
+    if (!last || last.status !== "ready") {
       paymentId = `${app.applicationNo}-${randomBytes(4).toString("hex")}`;
       await tx.insert(payments).values({ applicationId: app.id, orderId: paymentId, method: "pg", amount: app.totalAmount ?? 0 });
     }
