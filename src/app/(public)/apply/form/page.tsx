@@ -12,6 +12,7 @@ import { newUploadToken } from "@/server/booking/attachments";
 import { quote } from "@/server/booking/availability";
 import { findSpace, listActiveDiscounts, loadBookingContext } from "@/server/booking/context";
 import { db } from "@/server/db/client";
+import { activePopups } from "@/server/popups/popup-service";
 import { submitApplicationAction } from "./actions";
 import { effectivePaymentMethod } from "@/server/payments/gateway";
 import { ApplicationForm } from "./application-form";
@@ -93,7 +94,7 @@ export default async function ApplicationFormPage({ searchParams }: { searchPara
           initialPrice: check.price,
           bankTransfer,
           depositHours: s["payment.bankTransferHoldHours"],
-          extraPopup: s["content.submitExtraPopup"],
+          extraPopups: await activePopups(db, "apply"),
           submitNotices: noticeLines(s["content.submitNotices"].replaceAll("{입금기한}", `${s["payment.bankTransferHoldHours"]}시간`)),
         }}
       />

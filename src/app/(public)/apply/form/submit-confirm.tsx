@@ -5,16 +5,33 @@ import { Paragraphs } from "@/components/public/paragraphs";
 
 /**
  * 신청하기 전 확인 팝업. 안내 문구(정책 설정)를 보여 주고, 확인 체크를 해야 다음으로 넘어간다.
- * extraNotice가 있으면 그 뒤에 알림 팝업을 한 번 더 띄우고, 거기서 확인해야 제출한다.
+ * extraPopups(팝업 관리의 '신청 제출 직전')가 있으면 그 뒤에 알림 팝업을 차례로 띄우고, 마지막 것에서 확인해야 제출한다.
  * 반드시 <form> 안에 둔다(팝업의 버튼이 그 폼을 제출한다). 둘 다 비어 있으면 바로 제출한다.
  */
-export function SubmitConfirm({ notices, extraNotice = "", label, disabled }: { notices: string[]; extraNotice?: string; label: string; disabled: boolean }) {
+export function SubmitConfirm({
+  notices,
+  extraPopups = [],
+  label,
+  disabled,
+}: {
+  notices: string[];
+  extraPopups?: { title: string; body: string }[];
+  label: string;
+  disabled: boolean;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const extra = useRef<HTMLDialogElement>(null);
   const [checked, setChecked] = useState(false);
   const titleId = useId();
   const extraTitleId = useId();
-  const hasExtra = extraNotice.trim() !== "";
+  const hasExtra = extraPopups.length > 0;
+  const [step, setStep] = useState(0);
+  const current = extraPopups[Math.min(step, extraPopups.length - 1)];
+  const lastStep = step >= extraPopups.length - 1;
+  const openExtra = () => {
+    setStep(0);
+    extra.current?.showModal();
+  };
 
   /** 필수 항목(동의 체크 포함)이 비어 있으면 팝업을 열거나 제출하지 않고 그 칸을 알려 준다 */
   const formIsReady = (button: HTMLButtonElement) => {
@@ -35,7 +52,7 @@ export function SubmitConfirm({ notices, extraNotice = "", label, disabled }: { 
     dialog.current?.close();
     setChecked(false);
   };
-  const openFirst = () => (notices.length > 0 ? dialog.current?.showModal() : extra.current?.showModal());
+  const openFirst = () => (notices.length > 0 ? dialog.current?.showModal() : openExtra());
   const dialogClass = "m-auto w-[min(92vw,30rem)] rounded-lg border border-line bg-white p-0 text-ink shadow-xl backdrop:bg-black/50";
   return (
     <>
@@ -71,7 +88,7 @@ export function SubmitConfirm({ notices, extraNotice = "", label, disabled }: { 
                   disabled={!checked || disabled}
                   onClick={() => {
                     close();
-                    extra.current?.showModal();
+                    openExtra();
                   }}
                 >
                   확인
@@ -85,20 +102,27 @@ export function SubmitConfirm({ notices, extraNotice = "", label, disabled }: { 
           </div>
         </dialog>
       )}
-      {hasExtra && (
+      {hasExtra && current && (
         <dialog ref={extra} aria-labelledby={extraTitleId} className={dialogClass}>
           <div className="p-6">
             <h2 id={extraTitleId} className="font-serif text-xl text-navy">
-              알려 드립니다
+              {current.title}
             </h2>
-            <Paragraphs text={extraNotice} className="mt-4 text-sm leading-relaxed font-medium text-brick-dark" />
-            <div className="mt-5 flex justify-end gap-2">
+            <Paragraphs text={current.body} className="mt-4 text-sm leading-relaxed font-medium text-brick-dark" />
+            <div className="mt-5 flex items-center justify-end gap-2">
+              {extraPopups.length > 1 && <span className="mr-auto text-xs text-muted">{`${step + 1} / ${extraPopups.length}`}</span>}
               <button type="button" className="btn-secondary" onClick={() => extra.current?.close()}>
                 취소
               </button>
-              <button type="submit" className="btn-primary" disabled={disabled} onClick={() => setTimeout(() => extra.current?.close(), 0)}>
-                확인하고 신청하기
-              </button>
+              {lastStep ? (
+                <button type="submit" className="btn-primary" disabled={disabled} onClick={() => setTimeout(() => extra.current?.close(), 0)}>
+                  확인하고 신청하기
+                </button>
+              ) : (
+                <button type="button" className="btn-primary" onClick={() => setStep(step + 1)}>
+                  다음
+                </button>
+              )}
             </div>
           </div>
         </dialog>

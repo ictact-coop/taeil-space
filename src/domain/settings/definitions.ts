@@ -456,31 +456,6 @@ export const settingDefinitions = {
     multiline: true,
     maxLength: 2000,
   }),
-  "content.homePopup": text({
-    group: "content",
-    label: "첫 페이지 알림 팝업",
-    description: "대관 안내(첫 페이지)를 열면 뜨는 알림 창의 문구입니다. 빈 줄로 문단을 나눕니다. 첫 페이지를 열 때마다 뜹니다. 비우면 띄우지 않습니다.",
-    defaultValue: "※ 계좌이체 외 결제방식(카드 등)은 테스트 중으로 이용할 수 없습니다. 계좌이체를 선택해 주세요.",
-    multiline: true,
-    maxLength: 2000,
-  }),
-  "content.submitExtraPopup": text({
-    group: "content",
-    label: "신청 시 추가 알림 팝업",
-    description: "신청서에서 '신청 전 확인 안내' 팝업을 확인한 뒤, 신청이 제출되기 전에 한 번 더 뜨는 알림 창의 문구입니다. 비우면 띄우지 않습니다.",
-    defaultValue: "※ 계좌이체 외 결제방식(카드 등)은 테스트 중으로 이용할 수 없습니다. 계좌이체를 선택해 주세요.",
-    multiline: true,
-    maxLength: 2000,
-  }),
-  "content.cardPaidPopup": text({
-    group: "content",
-    label: "카드 결제 완료 화면 알림 팝업",
-    description: "카드(온라인) 결제를 마치고 '결제가 완료되어 신청이 접수되었습니다' 화면으로 돌아왔을 때 뜨는 알림 창의 문구입니다. 비우면 띄우지 않습니다.",
-    defaultValue:
-      "※ 계좌이체 외 결제방식(카드 등)으로 진행할 경우 본 신청접수 페이지에 \"결제가 완료되어 신청이 접수되었습니다\"로 표기되지만 실제로 결제는 되지 않으니 주의 바랍니다.",
-    multiline: true,
-    maxLength: 2000,
-  }),
   "content.smsConsent": text({
     group: "content",
     label: "문자 수신 동의 안내",
