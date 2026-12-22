@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef } from "react";
 import { Paragraphs } from "./paragraphs";
 
-/** 첫 페이지 알림 팝업. 첫 페이지를 열 때마다 띄운다. */
+/** 알림 팝업. 화면을 열 때마다 띄운다(첫 페이지, 카드 결제 직후 화면). */
 export function NoticePopup({ text }: { text: string }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();

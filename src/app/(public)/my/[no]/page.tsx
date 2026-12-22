@@ -5,6 +5,7 @@ import { describeReceipt } from "@/domain/booking/receipt";
 import { templateVars } from "@/server/notifications/queue";
 import { Notice } from "@/components/admin/ui";
 import { StatusBadge } from "@/components/admin/status-badge";
+import { NoticePopup } from "@/components/public/notice-popup";
 import { Steps } from "@/components/public/steps";
 import { formatWon } from "@/domain/pricing/fee-schedule";
 import { formatKst } from "@/lib/time";
@@ -65,6 +66,10 @@ export default async function MyApplicationPage({
       <div className="my-4">
         <Steps current={step} payLabel={word} />
       </div>
+      {/* 카드 결제 직후(완료 안내가 뜨는 화면)에 알림 팝업 */}
+      {(q.paid === "paid" || q.paid === "already") && view.payment?.method === "pg" && settings["content.cardPaidPopup"].trim() && (
+        <NoticePopup text={settings["content.cardPaidPopup"]} />
+      )}
       <div className="flex flex-col gap-3">
         {q.paid && paidMessages[q.paid] && <Notice kind={q.paid === "paid" || q.paid === "already" ? "success" : "warning"}>{paidMessages[q.paid]}</Notice>}
         {q.done && <Notice kind="success">{q.done}</Notice>}
