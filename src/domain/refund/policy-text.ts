@@ -4,17 +4,22 @@ import { latestBookableDate } from "@/domain/booking/rules";
  * 취소·환불 정책 문구(2026-12 기념관 요청 문서). 첫 페이지·신청서 동의·취소·환불 정책 화면이 같은 문장을 쓴다.
  * 실제 환불 계산은 정책 설정(승인 전 철회 환불률, 확정 후 취소 시점별 환불률)으로 하므로 두 쪽을 함께 맞춘다.
  */
-export const refundIntro = "다음의 경우 납부한 이용료를 전액 환불합니다.";
+export const refundBasics = [
+  "이용예정일 전날까지 취소 처리가 완료되면 결제 금액 전액(100%)을 환불합니다.",
+  "취소 시점에 따른 위약금은 없습니다.",
+  "이용 당일 취소는 환불되지 않습니다.",
+] as const;
+
+export const refundIntro = "다음의 경우에는 취소 시점과 관계없이 전액 환불합니다.";
 
 export const refundFullCases = [
   "천재지변 등 불가항력적인 사유로 시설 이용이 불가능한 경우",
-  "이용예정일 전날까지 대관 취소 처리가 완료된 경우",
   "서울시의 행사 또는 전태일기념관 시설 사정으로 이용이 어렵게 된 경우",
   "담당자 심사에서 대관 신청이 반려된 경우",
   "그 밖에 환불 요구가 정당하다고 인정되는 경우 (사유와 증빙을 바탕으로 전태일기념관이 검토하여 결정합니다.)",
 ] as const;
 
-export const sameDayNote = "※ 이용 당일 취소는 환불되지 않습니다.";
+export const sameDayNote = "※ 이용일 전일까지 취소시 100% 환불되며 이용 당일 및 이 후 취소는 환불되지 않습니다.";
 
 export const changeRules = [
   "신청한 날짜·공간·시간의 변경이나 일부 취소는 할 수 없습니다.",
@@ -51,8 +56,11 @@ export function bookingWindowLine(today: string, months: number | undefined): st
 /** 신청서 동의 항목에 펼쳐 보이는 환불 규정 전문 */
 export function refundRulesText(): string {
   return [
+    ...refundBasics.map((c) => `- ${c}`),
+    "",
     refundIntro,
     ...refundFullCases.map((c) => `- ${c}`),
+    "",
     sameDayNote,
     "",
     "변경 및 일부 취소",
