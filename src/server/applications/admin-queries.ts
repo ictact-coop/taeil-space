@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gte, ilike, inArray, lt, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, inArray, or, sql, type SQL } from "drizzle-orm";
 import { kstStartOfDay } from "@/lib/time";
 import { applicationStatusHistory, applications, attachments, organizations, payments, refunds, slotOccupancies, spaces, adminUsers } from "@/server/db/schema";
 import type { DbOrTx } from "@/server/db/types";
@@ -39,12 +39,21 @@ export type ReceiptFilter = (typeof receiptFilters)[number]["key"];
 export const sortKeys = ["no", "starts", "paid"] as const;
 export type SortKey = (typeof sortKeys)[number];
 
-/** 신청 관리 목록 필터: 상태 탭, 검색어, 이용일 기간(KST, 포함), 공간, 증빙 종류, 정렬 */
+/** 기간 필터의 기준 날짜: 이용일(기본) 또는 신청일(신청서를 낸 날) */
+export const dateBases = [
+  { key: "use", label: "이용일" },
+  { key: "applied", label: "신청일" },
+] as const;
+export type DateBasis = (typeof dateBases)[number]["key"];
+
+/** 신청 관리 목록 필터: 상태 탭, 검색어, 기간(KST, 포함, 이용일 또는 신청일 기준), 공간, 증빙 종류, 정렬 */
 export interface AdminListFilter {
   tab: string;
   q: string;
   from?: string;
   to?: string;
+  /** 기간 기준. 기간이 있을 때만 의미가 있고, 없으면 이용일 */
+  by?: DateBasis;
   spaceId?: string;
   receipt?: ReceiptFilter;
   sort?: SortKey;
@@ -65,6 +74,7 @@ export function normalizeAdminFilter(f: Partial<Record<keyof AdminListFilter, st
     q: (f.q ?? "").trim().slice(0, 100),
     from: isDate(f.from) ? f.from : undefined,
     to: isDate(f.to) ? f.to : undefined,
+    by: f.by === "applied" && (isDate(f.from) || isDate(f.to)) ? "applied" : undefined,
     spaceId: isUuid(f.spaceId) ? f.spaceId : undefined,
     receipt: tab === "receipts" && receipt ? receipt : undefined,
     sort,
@@ -100,8 +110,10 @@ function adminListWhere(f: AdminListFilter): SQL | undefined {
     const like = `%${f.q.replace(/[%_]/g, "")}%`;
     conds.push(or(ilike(applications.applicationNo, like), ilike(applications.orgName, like), ilike(applications.eventTitle, like), ilike(applications.contactName, like))!);
   }
-  if (f.from) conds.push(gte(applications.startsAt, kstStartOfDay(f.from)));
-  if (f.to) conds.push(lt(applications.startsAt, new Date(kstStartOfDay(f.to).getTime() + 86_400_000)));
+  // 신청일: 신청서를 낸 시각(노션에서 가져온 신청은 원래 신청 시각), 없으면 기록 생성 시각
+  const dateCol = f.by === "applied" ? sql`coalesce(${applications.submittedAt}, ${applications.createdAt})` : sql`${applications.startsAt}`;
+  if (f.from) conds.push(sql`${dateCol} >= ${kstStartOfDay(f.from).toISOString()}::timestamptz`);
+  if (f.to) conds.push(sql`${dateCol} < ${new Date(kstStartOfDay(f.to).getTime() + 86_400_000).toISOString()}::timestamptz`);
   if (f.spaceId) conds.push(eq(applications.spaceId, f.spaceId));
   return conds.length ? and(...conds) : undefined;
 }

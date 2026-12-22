@@ -25,7 +25,7 @@ export async function POST(req: Request) {
   const error = validateExportPassword(s("password") ?? "", s("passwordConfirm") ?? "");
   if (error) return new Response(error, { status: 400, headers: { "content-type": "text/plain; charset=utf-8" } });
   const filter = normalizeAdminFilter({
-    tab: s("tab"), q: s("q"), from: s("from"), to: s("to"), spaceId: s("space"), receipt: s("receipt"), sort: s("sort"), dir: s("dir"),
+    tab: s("tab"), q: s("q"), from: s("from"), to: s("to"), by: s("by"), spaceId: s("space"), receipt: s("receipt"), sort: s("sort"), dir: s("dir"),
   });
   const rows = await listApplicationsForExport(db, filter);
   const body = await encryptedXlsx(applicationsTable(rows), { sheetName: "대관신청", password: s("password")! });
