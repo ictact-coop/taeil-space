@@ -2,6 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { eq } from "drizzle-orm";
+import { kstDateOf } from "@/lib/time";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Actor } from "@/server/actor";
 import { listApplicationsForAdmin, listApplicationsForExport, listRefunds, normalizeAdminFilter, normalizeRefundTab } from "@/server/applications/admin-queries";
@@ -217,6 +218,13 @@ describe.skipIf(!hasTestDb)("신청 내려받기", () => {
     const page = await listApplicationsForAdmin(db, { tab: "receipts", q: "", page: 1, ...jan });
     expect(page.total).toBe(3);
     expect(page.tabCounts.receipts).toBeGreaterThanOrEqual(3);
+
+    // 기간 기준: 신청일로 거르면 이용일(1월)과 관계없이 신청한 날로 고른다
+    const appliedDay = kstDateOf(pre.submittedAt ?? pre.createdAt);
+    const byApplied = (from: string, to: string) => listApplicationsForExport(db, normalizeAdminFilter({ tab: "all", by: "applied", from, to }));
+    expect((await byApplied(appliedDay, appliedDay)).map((r) => r.app.applicationNo)).toEqual(expect.arrayContaining([pre, tax, cash, none].map((a) => a.applicationNo)));
+    expect(await byApplied("2027-01-01", "2027-01-31")).toHaveLength(0);
+    expect(normalizeAdminFilter({ tab: "all", by: "applied" }).by).toBeUndefined(); // 기간이 없으면 기준도 버린다
 
     // 정렬: 이용 일시 최신순 ↔ 오래된 순, 신청번호
     const all = (f: Record<string, string>) => listApplicationsForExport(db, normalizeAdminFilter({ tab: "all", ...jan, ...f }));

@@ -6,7 +6,7 @@ import { Notice, PageHeader } from "@/components/admin/ui";
 import { StatusBadge } from "@/components/admin/status-badge";
 import { formatWon } from "@/domain/pricing/fee-schedule";
 import { formatKst } from "@/lib/time";
-import { listApplicationsForAdmin, normalizeAdminFilter, receiptFilters, statusTabs, type SortKey } from "@/server/applications/admin-queries";
+import { dateBases, listApplicationsForAdmin, normalizeAdminFilter, receiptFilters, statusTabs, type SortKey } from "@/server/applications/admin-queries";
 import { ProtectedDownload } from "@/components/admin/protected-download";
 import { receiptKindLabel, type ReceiptRequest } from "@/domain/booking/receipt";
 import { requireAdmin } from "@/server/auth/current";
@@ -15,19 +15,19 @@ import { spaces } from "@/server/db/schema";
 
 export const metadata: Metadata = { title: "신청 관리" };
 
-export default async function ApplicationsPage({ searchParams }: { searchParams: Promise<{ tab?: string; q?: string; from?: string; to?: string; space?: string; receipt?: string; sort?: string; dir?: string; page?: string; done?: string }> }) {
+export default async function ApplicationsPage({ searchParams }: { searchParams: Promise<{ tab?: string; q?: string; from?: string; to?: string; by?: string; space?: string; receipt?: string; sort?: string; dir?: string; page?: string; done?: string }> }) {
   const admin = await requireAdmin("applications.view");
   const canDownload = hasPermission(admin, "applications.download");
   const sp = await searchParams;
   const page = Math.max(1, Number(sp.page) || 1);
-  const filter = normalizeAdminFilter({ tab: sp.tab, q: sp.q, from: sp.from, to: sp.to, spaceId: sp.space, receipt: sp.receipt, sort: sp.sort, dir: sp.dir });
+  const filter = normalizeAdminFilter({ tab: sp.tab, q: sp.q, from: sp.from, to: sp.to, by: sp.by, spaceId: sp.space, receipt: sp.receipt, sort: sp.sort, dir: sp.dir });
   const [{ rows, tab, tabCounts, pageCount, total }, spaceList] = await Promise.all([
     listApplicationsForAdmin(db, { ...filter, page }),
     db.select({ id: spaces.id, name: spaces.name }).from(spaces).orderBy(spaces.sortOrder, spaces.name),
   ]);
   // 탭·페이지를 바꿔도 검색어·기간·공간 필터와 정렬은 유지한다
   const kept: Record<string, string> = Object.fromEntries(
-    Object.entries({ q: filter.q, from: filter.from, to: filter.to, space: filter.spaceId }).filter((e): e is [string, string] => Boolean(e[1])),
+    Object.entries({ q: filter.q, by: filter.by, from: filter.from, to: filter.to, space: filter.spaceId }).filter((e): e is [string, string] => Boolean(e[1])),
   );
   const sorting: Record<string, string> = filter.sort ? { sort: filter.sort, dir: filter.dir ?? "desc" } : {};
   const receiptParam: Record<string, string> = filter.receipt ? { receipt: filter.receipt } : {};
@@ -113,14 +113,22 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
           <span className="text-xs text-muted">검색</span>
           <input name="q" defaultValue={filter.q} placeholder="신청번호·단체명·행사명·담당자" className="input w-60" />
         </label>
-        <label className="flex flex-col gap-1">
-          <span className="text-xs text-muted">이용일 시작</span>
-          <input type="date" name="from" defaultValue={filter.from} className="input" />
-        </label>
-        <label className="flex flex-col gap-1">
-          <span className="text-xs text-muted">이용일 끝</span>
-          <input type="date" name="to" defaultValue={filter.to} className="input" />
-        </label>
+        {/* 기간: 기준(이용일·신청일)을 고르고 시작~끝 날짜를 넣는다 */}
+        <fieldset className="flex min-w-0 flex-col gap-1">
+          <legend className="text-xs text-muted">기간</legend>
+          <div className="flex flex-wrap items-center gap-1">
+            <select name="by" defaultValue={filter.by ?? "use"} aria-label="기간 기준" className="input w-auto">
+              {dateBases.map((b) => (
+                <option key={b.key} value={b.key}>
+                  {b.label} 기준
+                </option>
+              ))}
+            </select>
+            <input type="date" name="from" defaultValue={filter.from} aria-label="기간 시작" className="input w-auto" />
+            <span className="text-muted">~</span>
+            <input type="date" name="to" defaultValue={filter.to} aria-label="기간 끝" className="input w-auto" />
+          </div>
+        </fieldset>
         <label className="flex flex-col gap-1">
           <span className="text-xs text-muted">공간</span>
           <select name="space" defaultValue={filter.spaceId ?? ""} className="input">
