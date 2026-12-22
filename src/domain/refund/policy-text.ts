@@ -6,7 +6,6 @@ import { latestBookableDate } from "@/domain/booking/rules";
  */
 export const refundBasics = [
   "이용예정일 전날까지 취소 처리가 완료되면 결제 금액 전액(100%)을 환불합니다.",
-  "취소 시점에 따른 위약금은 없습니다.",
   "이용 당일 취소는 환불되지 않습니다.",
 ] as const;
 
