@@ -5,7 +5,7 @@ import { Paragraphs } from "@/components/public/paragraphs";
 import { RentalSteps } from "@/components/public/rental-steps";
 import { formatMinutes, formatWon } from "@/domain/pricing/fee-schedule";
 import { describeDiscount } from "@/domain/pricing/discount-input";
-import { refundFullCases, refundIntro, sameDayNote } from "@/domain/refund/policy-text";
+import { refundBasics, refundFullCases, refundIntro, sameDayNote } from "@/domain/refund/policy-text";
 import { getPublicInfo } from "@/server/booking/public-data";
 import { db } from "@/server/db/client";
 
@@ -97,7 +97,12 @@ export default async function GuidePage() {
           </div>
           <div className="rounded-lg border border-line bg-white p-5">
             <h2 className="font-serif text-xl text-navy">취소·환불 기준</h2>
-            <p className="mt-3 text-sm">{refundIntro}</p>
+            <ul className="mt-3 flex list-disc flex-col gap-2 pl-5 text-sm">
+              {refundBasics.map((l) => (
+                <li key={l}>{l}</li>
+              ))}
+            </ul>
+            <p className="mt-4 text-sm">{refundIntro}</p>
             <ul className="mt-2 flex list-disc flex-col gap-2 pl-5 text-sm">
               {refundFullCases.map((l) => (
                 <li key={l}>{l}</li>

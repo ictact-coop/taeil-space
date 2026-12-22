@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { PolicyPage, PolicyText } from "@/components/public/policy-page";
-import { bookingWindowLine, cancelMethodRules, changeRules, refundFullCases, refundIntro, refundMethodRules, sameDayNote, serviceLine } from "@/domain/refund/policy-text";
+import { bookingWindowLine, cancelMethodRules, changeRules, refundBasics, refundFullCases, refundIntro, refundMethodRules, sameDayNote, serviceLine } from "@/domain/refund/policy-text";
 import { kstDateOf } from "@/lib/time";
 import { db } from "@/server/db/client";
 import { getSettings } from "@/server/settings/service";
@@ -27,9 +27,10 @@ export default async function RefundPolicyPage() {
       <Bullets items={windowLine ? [windowLine, serviceLine] : [serviceLine]} />
 
       <h2 className="mt-6 font-semibold text-navy">환불 기준</h2>
-      <p className="mt-2">{refundIntro}</p>
+      <Bullets items={refundBasics} />
+      <p className="mt-4">{refundIntro}</p>
       <Bullets items={refundFullCases} />
-      <p className="mt-3 font-semibold underline underline-offset-4">{sameDayNote}</p>
+      <p className="mt-4 font-semibold underline underline-offset-4">{sameDayNote}</p>
 
       <h2 className="mt-6 font-semibold text-navy">변경 및 일부 취소</h2>
       <Bullets items={changeRules} />
