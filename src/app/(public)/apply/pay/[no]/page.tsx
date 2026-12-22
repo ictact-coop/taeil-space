@@ -12,6 +12,8 @@ import { getApplicantView } from "@/server/applicant/current";
 import { db } from "@/server/db/client";
 import { effectivePaymentMethod, publicPaymentConfig } from "@/server/payments/gateway";
 import { getSettings } from "@/server/settings/service";
+import { NoticePopup } from "@/components/public/notice-popup";
+import { activePopups } from "@/server/popups/popup-service";
 import { Countdown } from "./countdown";
 import { PayButton } from "./pay-button";
 
@@ -53,8 +55,11 @@ export default async function PayPage({ params }: { params: Promise<{ no: string
   const word = cardToo ? "결제" : bank ? "입금" : "결제";
   const time = `${formatKst(app.startsAt).slice(0, 13)} ${formatKst(app.startsAt).slice(-5)}–${formatKst(app.endsAt).slice(-5)}`;
 
+  const popupItems = app.status === "pending_payment" ? await activePopups(db, "pay") : [];
+
   return (
     <div className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
+      <NoticePopup items={popupItems} />
       <div className="mb-6">
         <Steps current={app.status === "pending_payment" ? 3 : 4} payLabel={word} />
       </div>

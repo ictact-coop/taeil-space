@@ -682,3 +682,26 @@ export const rateLimits = pgTable(
   },
   (t) => [uniqueIndex("rate_limits_key_window_uq").on(t.key, t.windowStart), index("rate_limits_window_idx").on(t.windowStart)],
 );
+
+// ─── 알림 팝업 ─────────────────────────────────────────────────
+/** 이용자 화면에 띄우는 알림 팝업. 위치(placement)별로 여러 개를 순서대로 띄운다. 기간은 KST 날짜(포함). */
+export const popups = pgTable(
+  "popups",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** home | apply | pay | card_paid (src/domain/popups/popup.ts) */
+    placement: text("placement").notNull(),
+    title: text("title").notNull().default(""),
+    body: text("body").notNull(),
+    isActive: boolean("is_active").notNull().default(true),
+    startsOn: date("starts_on"),
+    endsOn: date("ends_on"),
+    sortOrder: integer("sort_order").notNull().default(0),
+    createdBy: uuid("created_by").references(() => adminUsers.id),
+    ...timestamps,
+  },
+  (t) => [
+    index("popups_placement_idx").on(t.placement, t.sortOrder),
+    check("popups_placement_check", sql`${t.placement} in ('home', 'apply', 'pay', 'card_paid')`),
+  ],
+);

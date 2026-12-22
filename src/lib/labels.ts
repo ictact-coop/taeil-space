@@ -62,4 +62,9 @@ export const auditActionLabels: Record<string, string> = {
   "fee_schedule.cancel_scheduled": "요금표 예약 취소",
   "discount.create": "감면 규칙 추가",
   "discount.update": "감면 규칙 수정",
+  "popup.create": "팝업 추가",
+  "popup.update": "팝업 수정",
+  "popup.delete": "팝업 삭제",
+  "popup.enable": "팝업 켜기",
+  "popup.disable": "팝업 끄기",
 };

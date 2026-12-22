@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { sanitizeHtml } from "@/lib/sanitize-html";
 import { NoticePopup } from "@/components/public/notice-popup";
+import { activePopups } from "@/server/popups/popup-service";
 import { Paragraphs } from "@/components/public/paragraphs";
 import { RentalSteps } from "@/components/public/rental-steps";
 import { formatMinutes, formatWon } from "@/domain/pricing/fee-schedule";
@@ -12,11 +13,11 @@ import { db } from "@/server/db/client";
 export const dynamic = "force-dynamic";
 
 export default async function GuidePage() {
-  const { settings: s, spaces, fee, discounts } = await getPublicInfo(db);
+  const [{ settings: s, spaces, fee, discounts }, popupItems] = await Promise.all([getPublicInfo(db), activePopups(db, "home")]);
 
   return (
     <>
-      {s["content.homePopup"].trim() && <NoticePopup text={s["content.homePopup"]} />}
+      <NoticePopup items={popupItems} />
       <section
         className="relative bg-[#5795c6] bg-[length:auto_360px] bg-right-bottom bg-no-repeat md:bg-cover"
         style={{ backgroundImage: "url(/images/hero.jpg)" }}
